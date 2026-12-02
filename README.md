@@ -1,6 +1,10 @@
 # Solid Grid MCMC (`v1.1.2`)
 
+[![example Hamiltonian cycle on solid grid graph](img/polygon39132.png)](https://zzyzek.github.io/MCMCSolidGridGraphHamiltonianWalk/demo)
+
 A unified, provably ergodic Markov chain Monte Carlo (MCMC) sampler for **Hamiltonian cycles** and **fixed-$(s, t)$ Hamiltonian paths** (with 0, 1, or 2 interior endpoints) on **solid (hole-free) grid graphs**, accompanied by a zero-dependency Lean 4 formalization, standalone C99 / JavaScript / Python reference implementations, random solid-grid generators, an interactive browser demo, and self-contained HTML technical guides.
+
+[DEMO](https://zzyzek.github.io/MCMCSolidGridGraphHamiltonianWalk/demo)
 
 ---
 

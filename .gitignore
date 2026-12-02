@@ -8,3 +8,4 @@ __pycache__/
 *.o
 *.a
 ref/c/sg_mcmc
+*~
