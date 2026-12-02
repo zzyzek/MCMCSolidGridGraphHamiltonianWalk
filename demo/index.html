@@ -1,0 +1,5340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Solid Grid Graph MCMC — Interactive Explorer &amp; Step-Through Demo</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --panel: #ffffff;
+    --ink: #0f172a;
+    --muted: #475569;
+    --border: #e2e8f0;
+    --accent: #2563eb;
+    --accent-hi: #1d4ed8;
+    --accent-soft: #eff6ff;
+    --ok: #15803d;
+    --ok-bg: #dcfce7;
+    --warn: #b45309;
+    --warn-bg: #fef3c7;
+    --err: #b91c1c;
+    --err-bg: #fee2e2;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 13.5px;
+    line-height: 1.45;
+  }
+  .topbar {
+    background: #0f172a;
+    color: #f8fafc;
+    padding: 10px 18px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px 18px;
+    border-bottom: 1px solid #1e293b;
+  }
+  .topbar h1 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .topbar .sub {
+    color: #94a3b8;
+    font-size: 12px;
+    margin-left: 10px;
+  }
+  .prov-strip {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    color: #94a3b8;
+  }
+  .prov-strip span { color: #cbd5e1; }
+  .layout {
+    display: grid;
+    grid-template-columns: 330px 1fr 315px;
+    gap: 12px;
+    padding: 12px;
+    max-width: 1680px;
+    margin: 0 auto;
+    align-items: start;
+  }
+  @media (max-width: 1180px) {
+    .layout { grid-template-columns: 310px 1fr; }
+    .right-col { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+  }
+  @media (max-width: 780px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    margin-bottom: 12px;
+  }
+  .card:last-child { margin-bottom: 0; }
+  .card h2 {
+    margin: 0 0 9px;
+    font-size: 12.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #334155;
+    border-bottom: 1px solid #f1f5f9;
+    padding-bottom: 5px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 7px;
+  }
+  .row:last-child { margin-bottom: 0; }
+  .grid2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 10px;
+    margin-bottom: 7px;
+  }
+  label {
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-weight: 500;
+  }
+  label.inline {
+    flex-direction: row;
+    align-items: center;
+    gap: 5px;
+    color: var(--ink);
+    cursor: pointer;
+    user-select: none;
+  }
+  .cap-note {
+    font-size: 11px;
+    color: #475569;
+    background: #f1f5f9;
+    border-radius: 5px;
+    padding: 4px 7px;
+    margin-bottom: 7px;
+  }
+  input[type="number"], select {
+    padding: 4px 7px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-size: 12.5px;
+    background: #ffffff;
+    color: var(--ink);
+    width: 100%;
+  }
+  input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; margin: 2px 0; }
+  .speed-control {
+    flex: 1;
+    min-width: 210px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .speed-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 500;
+  }
+  textarea.cli-box {
+    width: 100%;
+    min-height: 76px;
+    resize: vertical;
+    padding: 8px 10px;
+    border: 1px solid #334155;
+    border-radius: 7px;
+    background: #0f172a;
+    color: #e2e8f0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11.5px;
+    line-height: 1.45;
+  }
+  button {
+    padding: 5px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #ffffff;
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  button:hover { background: #f1f5f9; border-color: #94a3b8; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.primary {
+    background: var(--accent);
+    color: #ffffff;
+    border-color: var(--accent);
+  }
+  button.primary:hover { background: var(--accent-hi); border-color: var(--accent-hi); }
+  button.ok {
+    background: #16a34a;
+    color: #ffffff;
+    border-color: #16a34a;
+  }
+  button.ok:hover { background: #15803d; }
+  button.warn {
+    background: #ea580c;
+    color: #ffffff;
+    border-color: #ea580c;
+  }
+  button.active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent-hi);
+  }
+  .btn-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .banner {
+    padding: 8px 12px;
+    border-radius: 8px;
+    margin-bottom: 10px;
+    font-size: 12.5px;
+    font-weight: 500;
+    border-left: 4px solid var(--accent);
+    background: var(--accent-soft);
+    color: #1e3a8a;
+  }
+  .banner.ok { border-left-color: #16a34a; background: var(--ok-bg); color: var(--ok); }
+  .banner.warn { border-left-color: #d97706; background: var(--warn-bg); color: var(--warn); }
+  .banner.err { border-left-color: #dc2626; background: var(--err-bg); color: var(--err); }
+  .stage-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    margin-bottom: 12px;
+  }
+  .stage-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #f1f5f9;
+  }
+  .canvas-wrap {
+    position: relative;
+    width: 100%;
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  #main-canvas {
+    display: block;
+    cursor: crosshair;
+    width: 100%;
+    height: auto;
+  }
+  .zoom-pill {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: rgba(15, 23, 42, 0.78);
+    color: #f8fafc;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    pointer-events: none;
+  }
+  .move-callout {
+    margin-top: 9px;
+    padding: 7px 11px;
+    border-radius: 7px;
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11.5px;
+    color: #1e293b;
+    min-height: 32px;
+  }
+  .badge {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .badge.ok { background: var(--ok-bg); color: var(--ok); }
+  .badge.warn { background: var(--warn-bg); color: var(--warn); }
+  .badge.err { background: var(--err-bg); color: var(--err); }
+  .badge.info { background: var(--accent-soft); color: var(--accent-hi); }
+  .ladder-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .slot-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 9px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: #f8fafc;
+    cursor: pointer;
+    font-size: 12px;
+    transition: border-color 0.12s, background 0.12s;
+  }
+  .slot-row:hover { border-color: #94a3b8; }
+  .slot-row.selected {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+  .slot-row.swapped {
+    border-color: #7c3aed;
+    background: #f5f3ff;
+  }
+  .kv-grid {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 3px 10px;
+    font-size: 12px;
+  }
+  .kv-k { color: var(--muted); }
+  .kv-v {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-weight: 600;
+    color: var(--ink);
+    text-align: right;
+  }
+  .log-box {
+    max-height: 185px;
+    overflow-y: auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    background: #0f172a;
+    color: #e2e8f0;
+    border-radius: 7px;
+    padding: 7px 9px;
+    line-height: 1.45;
+  }
+  .log-entry { border-bottom: 1px solid #1e293b; padding: 2px 0; }
+  .log-entry:last-child { border-bottom: none; }
+  .log-acc { color: #4ade80; }
+  .log-rej { color: #f87171; }
+  .log-inv { color: #94a3b8; }
+  .log-swp { color: #c084fc; }
+  #spark-canvas {
+    width: 100%;
+    height: 82px;
+    display: block;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #ffffff;
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-top: 7px;
+  }
+  .legend i {
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    border-radius: 3px;
+    vertical-align: -1px;
+    margin-right: 4px;
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div>
+    <h1>Solid Grid Graph MCMC Explorer<span class="sub">Hamiltonian Cycles &amp; Fixed-(s, t) Paths · Up to 10,000 Vertices</span></h1>
+  </div>
+  <div class="prov-strip">
+    <span>v1.1.2</span> · Generated <span>2026-12-01 19:27:21 EST (UTC-0500)</span> · Git <span>a472c9a (dirty)</span> · <span>demo/build_demo.py</span> · Conv <span>8eb04a3b</span>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- LEFT COLUMN: Graph Generator + Algorithm Parameters -->
+  <aside class="left-col">
+    <div class="card">
+      <h2>1. Solid Grid Graph <span id="badge-solid" class="badge ok">Solid</span></h2>
+      <div class="cap-note">
+        <strong>Vertex Cap:</strong> Browser UI allows up to <strong>10,000 vertices</strong> (<code>W × H ≤ 10,000</code> or <code>Target |V| ≤ 10,000</code>). Inputs above this cap are clamped automatically. (The C/JS/Python CLIs have no hard cap.)
+      </div>
+      <div class="row">
+        <label style="flex:1">Graph Source
+          <select id="sel-preset">
+            <option value="rect" selected>Rectangle (W × H)</option>
+            <option value="stamp">Random Solid — Stamped (wmin ≥ 2)</option>
+            <option value="stamp3">Random Solid — Stamped Wide (wmin ≥ 3)</option>
+            <option value="blob">Random Solid — 2×2 Blob Growth</option>
+            <option value="fat">Random Solid — 2×2 Compact (Fat) Growth</option>
+            <option value="thin">Random Solid — 2×2 Snaky (Thin) Growth</option>
+            <option value="plus27">Preset: Plus-27 (K=4 Barrier)</option>
+            <option value="hero197">Preset: Hero-197 (2 Inner Endpoints)</option>
+            <option value="bridge">Preset: Bridge Dumbbell (No HC/HP)</option>
+          </select>
+        </label>
+      </div>
+
+      <div id="rect-params" class="grid2">
+        <label>Width W (2..500, W·H≤10,000) <input id="inp-w" type="number" min="2" max="500" value="8"/></label>
+        <label>Height H (2..500, W·H≤10,000) <input id="inp-h" type="number" min="2" max="500" value="8"/></label>
+      </div>
+
+      <div id="rand-params" class="grid2" style="display:none">
+        <label>Target |V| (12..10,000) <input id="inp-target-n" type="number" min="12" max="10000" value="64"/></label>
+        <label>Shape Seed <input id="inp-shape-seed" type="number" min="0" max="999999" value="1"/></label>
+      </div>
+
+      <div class="grid2">
+        <label>Mode
+          <select id="sel-mode">
+            <option value="path" selected>Fixed-(s, t) Path</option>
+            <option value="cycle">Hamiltonian Cycle</option>
+          </select>
+        </label>
+        <label id="lbl-end-mode">Random Endpoint Type
+          <select id="sel-end-mode">
+            <option value="any" selected>Any Valid Parity</option>
+            <option value="inner2">2 Inner Endpoints</option>
+            <option value="inner1">1 Inner Endpoint</option>
+            <option value="boundary">Both Boundary</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="btn-group">
+        <button id="btn-gen" class="primary" type="button">Generate / Load Graph</button>
+        <button id="btn-rand-st" type="button">Random s, t</button>
+        <button id="btn-fill-holes" type="button" title="Fill any holes created while editing">Fill Holes</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2. Initialization &amp; MCMC Parameters</h2>
+      <div class="row">
+        <label style="flex:1">Initialization Strategy
+          <select id="sel-init">
+            <option value="deterministic" selected>Deterministic HC/HP Solver (hpst)</option>
+            <option value="factor">Bipartite Max-Flow (d-factor only)</option>
+          </select>
+        </label>
+      </div>
+      <div class="row">
+        <label class="inline">
+          <input id="chk-allow-nonham" type="checkbox"/>
+          Allow non-Hamiltonian fallback (continue with ncomp ≥ 2 if no HC/HP exists)
+        </label>
+      </div>
+      <div class="grid2">
+        <label>Replicas M <input id="inp-replicas" type="number" min="1" max="10" value="5"/></label>
+        <label>Cold β_max <input id="inp-beta" type="number" min="0" max="20" step="0.1" value="3.4"/></label>
+        <label>Strip Prob p <input id="inp-strip-p" type="number" min="0" max="0.95" step="0.05" value="0.30"/></label>
+        <label>Max Strip L <input id="inp-strip-l" type="number" min="1" max="8" value="4"/></label>
+        <label>Swap Every S <input id="inp-swap-s" type="number" min="0" max="100" value="5"/></label>
+        <label>MCMC Seed <input id="inp-seed" type="number" min="0" max="999999" value="42"/></label>
+      </div>
+      <div class="row">
+        <label class="inline"><input id="chk-auto-beta" type="checkbox" checked/> Auto β_max = max(1, ln|V| − 0.8)</label>
+      </div>
+      <div class="btn-group">
+        <button id="btn-init" class="ok" type="button">Initialize / Reset Sampler</button>
+        <button id="btn-rand-seed" type="button">New Seed</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>3. Canvas Tool &amp; Display Overlays</h2>
+      <div class="row">
+        <span style="font-size:12px;color:var(--muted);font-weight:600">Click canvas to:</span>
+        <div class="btn-group">
+          <button class="tool-btn active" data-tool="s" type="button">Set s</button>
+          <button class="tool-btn" data-tool="t" type="button">Set t</button>
+          <button class="tool-btn" data-tool="toggle" type="button">Toggle Cell</button>
+        </div>
+      </div>
+      <div class="row" style="gap:10px">
+        <label class="inline"><input id="chk-alt" type="checkbox" checked/> Show Alternating Cells</label>
+        <label class="inline"><input id="chk-grad" type="checkbox" checked/> Path Gradient</label>
+        <label class="inline"><input id="chk-checker" type="checkbox"/> Checkerboard</label>
+        <label class="inline"><input id="chk-coords" type="checkbox"/> Cell Coords</label>
+      </div>
+    </div>
+  </aside>
+
+  <!-- CENTER COLUMN: Interactive Stage + CLI Invocation Box -->
+  <main class="center-col">
+    <div id="status-banner" class="banner">Ready.</div>
+
+    <div class="stage-card">
+      <div class="stage-toolbar">
+        <div class="btn-group">
+          <button id="btn-step-prop" class="primary" type="button" title="Execute 1 single proposal (cell flip or strip) on the viewed replica">Step 1 Proposal</button>
+          <button id="btn-step-acc" type="button" title="Advance viewed replica until the next accepted move">Step 1 Accepted</button>
+          <button id="btn-step-iter" type="button" title="Execute 1 full MCMC iteration across all M replicas + swap check">Step 1 Iteration</button>
+          <button id="btn-run-100" type="button">+100 Iter</button>
+          <button id="btn-run-1000" type="button">+1,000 Iter</button>
+          <button id="btn-play" class="ok" type="button">Play</button>
+          <button id="btn-sample-next" type="button" title="Fixed-interval conditioned sample (+stride iterations)">Next Sample</button>
+        </div>
+        <div class="btn-group">
+          <button id="btn-zoom-out" type="button" title="Zoom out view">Zoom −</button>
+          <button id="btn-zoom-fit" type="button" title="Auto-fit entire graph in view">Fit</button>
+          <button id="btn-zoom-in" type="button" title="Zoom in view">Zoom +</button>
+          <button id="btn-svg" type="button">Save SVG</button>
+        </div>
+      </div>
+
+      <div class="row" style="margin-bottom:8px">
+        <div class="speed-control">
+          <div class="speed-header">
+            <span>Play Speed: <strong id="lbl-speed">15 iter / sec (animated)</strong></span>
+            <span id="lbl-actual-rate" style="font-family:ui-monospace,monospace;font-size:11px;color:#475569"></span>
+          </div>
+          <input id="rng-speed" type="range" min="0" max="6" step="1" value="3" aria-label="Play speed"/>
+        </div>
+        <label style="width:110px">Sample Stride
+          <input id="inp-stride" type="number" min="1" max="50000" value="100"/>
+        </label>
+        <label style="width:95px">CLI Samples
+          <input id="inp-cli-samples" type="number" min="1" max="100000" value="5"/>
+        </label>
+        <label style="width:105px">CLI Burn-In
+          <input id="inp-cli-burn" type="number" min="0" max="10000000" value="2000"/>
+        </label>
+      </div>
+
+      <div class="canvas-wrap">
+        <canvas id="main-canvas" width="800" height="600"></canvas>
+        <div id="zoom-pill" class="zoom-pill">fit · 100%</div>
+      </div>
+
+      <div id="move-callout" class="move-callout">Last move: initialized.</div>
+
+      <div class="legend">
+        <span><i style="background:#fef08a;border:1px solid #ca8a04"></i>Alternating cell</span>
+        <span><i style="background:#bbf7d0;border:1px solid #16a34a"></i>Accepted flip/strip</span>
+        <span><i style="background:#fecaca;border:1px solid #dc2626"></i>Rejected flip/strip</span>
+        <span><i style="background:#e2e8f0;border:1px dashed #64748b"></i>Invalid proposal (self-loop)</span>
+        <span><i style="background:#1d4ed8;border-radius:99px"></i>s (start)</span>
+        <span><i style="background:#ea580c;border-radius:99px"></i>t (end)</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>
+        CLI Invocation (Synced with UI Parameters)
+        <span class="btn-group">
+          <button class="cli-lang-btn active" data-lang="c" type="button" style="padding:2px 8px;font-size:11px">C</button>
+          <button class="cli-lang-btn" data-lang="js" type="button" style="padding:2px 8px;font-size:11px">JS</button>
+          <button class="cli-lang-btn" data-lang="python" type="button" style="padding:2px 8px;font-size:11px">Python</button>
+        </span>
+      </h2>
+      <textarea id="cli-cmd" class="cli-box" readonly spellcheck="false"></textarea>
+      <div class="row" style="margin-top:7px;justify-content:space-between">
+        <span id="cli-note" style="font-size:11.5px;color:var(--muted)">Run from workspace root <code>/home/z/gemini/solid-grid-mcmc-20261201-0236</code>.</span>
+        <div class="btn-group">
+          <button id="btn-save-json" type="button" title="Save current solid grid graph as shape.json for --json">Save Graph JSON</button>
+          <button id="btn-copy-cli" class="primary" type="button">Copy Command</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- RIGHT COLUMN: Replica Ladder + Live Metrics + Step Log -->
+  <aside class="right-col">
+    <div class="card">
+      <h2>Replica Ladder (Click to View) <span id="badge-view" class="badge info">Slot 4</span></h2>
+      <div id="ladder-list" class="ladder-list"></div>
+    </div>
+
+    <div class="card">
+      <h2>
+        Dilation / "Crinkly" Metrics
+        <span id="badge-ncomp" class="badge ok">ncomp = 1</span>
+      </h2>
+      <div class="kv-grid">
+        <div class="kv-k" id="lbl-dil-g">Worst L₂ Dilation (dil_global)</div><div class="kv-v" id="m-dil-g">—</div>
+        <div class="kv-k">Local Dilation (dil_local)</div><div class="kv-v" id="m-dil-l">—</div>
+        <div class="kv-k">Aspect-Norm Dilation (dil_norm)</div><div class="kv-v" id="m-dil-n">—</div>
+        <div class="kv-k">Turn Density</div><div class="kv-v" id="m-turns">—</div>
+        <div class="kv-k">Max / Mean Straight Run</div><div class="kv-v" id="m-runs">—</div>
+        <div class="kv-k">Moves in ≥5 / ≥7 Cell Runs</div><div class="kv-v" id="m-pct57">—</div>
+      </div>
+      <div class="row" style="margin-top:6px;justify-content:flex-end">
+        <button id="btn-exact-dil" type="button" style="display:none;padding:3px 8px;font-size:11px">Compute Exact Dilation</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>MCMC Diagnostics &amp; Trace</h2>
+      <div class="kv-grid" style="margin-bottom:8px">
+        <div class="kv-k">|V| / Unit Cells</div><div class="kv-v" id="d-graph">—</div>
+        <div class="kv-k">Init Source / Initial ncomp</div><div class="kv-v" id="d-init">—</div>
+        <div class="kv-k">Total Iterations</div><div class="kv-v" id="d-steps">0</div>
+        <div class="kv-k">Cell Accept (acc / prop)</div><div class="kv-v" id="d-cell">—</div>
+        <div class="kv-k">Strip Accept (acc / valid)</div><div class="kv-v" id="d-strip">—</div>
+        <div class="kv-k">Replica Swap Rate</div><div class="kv-v" id="d-swap">—</div>
+        <div class="kv-k">Cold ncomp=1 Residence</div><div class="kv-v" id="d-hit">—</div>
+      </div>
+      <canvas id="spark-canvas" width="280" height="82"></canvas>
+    </div>
+
+    <div class="card">
+      <h2>Step Log <button id="btn-clear-log" type="button" style="padding:2px 6px;font-size:10.5px">Clear</button></h2>
+      <div id="log-box" class="log-box"></div>
+    </div>
+  </aside>
+</div>
+
+<script>
+const HPST = (function () {
+// SPDX-License-Identifier: CC0-1.0
+//
+// JavaScript port of the fast mode of `decideHamPath` (lib/python/hpst_fast.py; Lean
+// lean/SolidGridHam/Path/HPFinal.lean). Same algorithm, same answer-preserving speedups
+// (S1-S8, justified in hpst_fast.py), same iteration orders, so with the heuristic off this
+// port returns the same path as the Python fast mode.
+//
+// ES module, no dependencies. Node: `import { solve } from './hpst.js'` (or `require` on
+// Node >= 22.12, which loads ES modules). Browser: `<script type="module">`.
+//
+//   solve(points, s, t, options) -> { answer: 'yes' | 'no', path: [[x, y], ...] | null, stats }
+//
+// points: array of [x, y]; s, t: [x, y]. options: { heuristic (true), order ('abs' | 'lean'),
+// prune (true), memo (true), timeBox (seconds, default min(2, 0.05 + 0.002 |V|)) }.
+// `solve` does not test solidity (`decideHamPath_main` assumes `Solid V`); call `isSolid` first.
+//
+// Python dicts and sets of points are typed arrays indexed by point id here (S1); small sets
+// of cells (pairSq, brSq) and the memo are JS Sets.
+//
+
+// Sides: b, t, l, r (Algorithm.lean `sidesL` order).
+//
+const SB = 0, ST = 1, SL = 2, SR = 3;
+const OPP = [ST, SB, SR, SL];
+
+const now = ( ((typeof performance !== 'undefined') && performance.now) ?
+              (() => performance.now() / 1000) :
+              (() => Date.now() / 1000) );
+
+class Stats {
+  constructor() {
+    this.c = new Map();
+    this.t = new Map();
+  }
+
+  inc(k, n = 1) { this.c.set(k, (this.c.get(k) || 0) + n); }
+
+  addTime(k, dt) { this.t.set(k, (this.t.get(k) || 0) + dt); }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The grid context: point id = (x - x0) + (y - y0) * Wd over V's box with margin 3. Edge id =
+// 2 * p + d (d = 0: `.h`, to p + 1; d = 1: `.v`, to p + Wd). Cell id = id of its lower-left
+// corner.
+// ---------------------------------------------------------------------------------------------
+
+class Ctx {
+  constructor(V) {
+    let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
+    for (const p of V) {
+      if (p[0] < xmin) { xmin = p[0]; }
+      if (p[0] > xmax) { xmax = p[0]; }
+      if (p[1] < ymin) { ymin = p[1]; }
+      if (p[1] > ymax) { ymax = p[1]; }
+    }
+    const m = 3;
+    this.x0 = xmin - m;
+    this.y0 = ymin - m;
+    this.Wd = xmax - xmin + 1 + (2 * m);
+    this.Hd = ymax - ymin + 1 + (2 * m);
+    this.N  = this.Wd * this.Hd;
+    const Wd = this.Wd, N = this.N;
+    this.par    = new Uint8Array(N);
+    this.lexkey = new Int32Array(N);
+    for (let i = 0; i < N; i++) {
+      const x = (i % Wd), y = Math.floor(i / Wd);
+      this.par[i]    = ( (x + this.x0 + y + this.y0) & 1 );
+      this.lexkey[i] = (x * this.Hd) + y;
+    }
+    this.step = [-Wd, Wd, -1, 1];
+    const ids = [];
+    for (const p of V) { ids.push(this.pid(p)); }
+    ids.sort((a, b) => (this.lexkey[a] - this.lexkey[b]));
+    this.Vids = ids;
+
+    // Scratch stamp array for BFS "seen" marks (generation counter, no clearing).
+    //
+    this.mark = new Int32Array(N);
+    this.gen  = 0;
+  }
+
+  newGen() {
+    this.gen++;
+    if (this.gen > 2000000000) {
+      this.mark.fill(0);
+      this.gen = 1;
+    }
+    return this.gen;
+  }
+
+  pid(p) { return (p[0] - this.x0) + ((p[1] - this.y0) * this.Wd); }
+
+  pt(i) { return [(i % this.Wd) + this.x0, Math.floor(i / this.Wd) + this.y0]; }
+
+  eR(p) { return 2 * p; }
+  eL(p) { return 2 * (p - 1); }
+  eU(p) { return (2 * p) + 1; }
+  eD(p) { return (2 * (p - this.Wd)) + 1; }
+
+  inc4(p) { return [2 * p, 2 * (p - 1), (2 * p) + 1, (2 * (p - this.Wd)) + 1]; }
+
+  nbrs4(p) { return [p + 1, p - 1, p + this.Wd, p - this.Wd]; }
+
+  eq(e) {
+    const p = e >> 1;
+    return ( ((e & 1) === 0) ? (p + 1) : (p + this.Wd) );
+  }
+
+  other(e, y) {
+    const p = e >> 1;
+    return ( (p === y) ? this.eq(e) : p );
+  }
+
+  lo(e) {
+    const p = e >> 1;
+    return ( ((e & 1) === 0) ? (p - this.Wd) : (p - 1) );
+  }
+
+  sideEdge(c, s) {
+    if      (s === SB) { return 2 * c; }
+    else if (s === ST) { return 2 * (c + this.Wd); }
+    else if (s === SL) { return (2 * c) + 1; }
+    else               { return (2 * (c + 1)) + 1; }
+  }
+
+  cellE(c) {
+    const Wd = this.Wd;
+    return [2 * c, 2 * (c + Wd), (2 * c) + 1, (2 * (c + 1)) + 1];
+  }
+
+  back1(c, s) {
+    if      (s === ST) { return c; }
+    else if (s === SB) { return c + this.Wd; }
+    else if (s === SR) { return c; }
+    else               { return c + 1; }
+  }
+
+  back2(c, s) {
+    if      (s === ST) { return c + 1; }
+    else if (s === SB) { return c + this.Wd + 1; }
+    else if (s === SR) { return c + this.Wd; }
+    else               { return c + this.Wd + 1; }
+  }
+
+  front1(c, s) {
+    if      (s === ST) { return c + this.Wd; }
+    else if (s === SB) { return c; }
+    else if (s === SR) { return c + 1; }
+    else               { return c; }
+  }
+
+  front2(c, s) {
+    if      (s === ST) { return c + this.Wd + 1; }
+    else if (s === SB) { return c + 1; }
+    else if (s === SR) { return c + this.Wd + 1; }
+    else               { return c + this.Wd; }
+  }
+
+  isCell(inU, c) {
+    const Wd = this.Wd;
+    return ( (inU[c] === 1) && (inU[c + 1] === 1) && (inU[c + Wd] === 1) &&
+             (inU[c + Wd + 1] === 1) );
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Arcs (Arcs.lean) on edge arrays.
+// ---------------------------------------------------------------------------------------------
+
+function up(cx, H, e) {
+  const ine1 = ( ((e & 1) === 0) ? (H[e] === 1) : (H[e] !== 1) );
+  return ( (cx.par[cx.lo(e)] === 1) === ine1 );
+}
+
+function outArc(cx, H, c, s) {
+  const e = cx.sideEdge(c, s);
+  if ( (s === SB) || (s === SL) ) { return !up(cx, H, e); }
+  return up(cx, H, e);
+}
+
+function alt(cx, H, c) {
+  const Wd = cx.Wd;
+  const b = H[2 * c], t = H[2 * (c + Wd)], l = H[(2 * c) + 1], r = H[(2 * (c + 1)) + 1];
+  return ( ( (b === 1) && (t === 1) && (l !== 1) && (r !== 1) ) ||
+           ( (b !== 1) && (t !== 1) && (l === 1) && (r === 1) ) );
+}
+
+function flip(cx, H, c) {
+  const Wd = cx.Wd;
+  H[2 * c]             ^= 1;
+  H[2 * (c + Wd)]      ^= 1;
+  H[(2 * c) + 1]       ^= 1;
+  H[(2 * (c + 1)) + 1] ^= 1;
+}
+
+// ---------------------------------------------------------------------------------------------
+// S6: necessary conditions for a Hamiltonian a-b path in the grid graph on U (see
+// hpst_fast.py `nec` for the justification).
+// ---------------------------------------------------------------------------------------------
+
+function nec(cx, inU, Ul, a, b) {
+  const n = Ul.length;
+  if ( (inU[a] !== 1) || (inU[b] !== 1) || (a === b) ) { return false; }
+  if (n === 2) { return cx.nbrs4(a).includes(b); }
+  let blk = 0;
+  for (const p of Ul) {
+    if (cx.par[p] === 0) { blk++; }
+  }
+  const wht = n - blk;
+  const ca = cx.par[a], cb = cx.par[b];
+  if ((n % 2) === 0) {
+    if ( (ca === cb) || (blk !== wht) ) { return false; }
+  }
+  else {
+    if (ca !== cb) { return false; }
+    if ( (ca === 0) && (blk !== (wht + 1)) ) { return false; }
+    if ( (ca === 1) && (wht !== (blk + 1)) ) { return false; }
+  }
+  const Wd = cx.Wd;
+  for (const p of Ul) {
+    const k = inU[p + 1] + inU[p - 1] + inU[p + Wd] + inU[p - Wd];
+    if (k < ( ((p === a) || (p === b)) ? 1 : 2 )) { return false; }
+  }
+  return biconnectedPlus(cx, inU, Ul, a, b);
+}
+
+// Tarjan (iterative): is the graph on U plus the edge a-b 2-connected?
+//
+function biconnectedPlus(cx, inU, Ul, a, b) {
+  const disc = new Int32Array(cx.N).fill(-1);
+  const low  = new Int32Array(cx.N);
+  const root = Ul[0];
+
+  const nb = (u) => {
+    const out = [];
+    for (const v of cx.nbrs4(u)) {
+      if (inU[v] === 1) { out.push(v); }
+    }
+    if      ( (u === a) && (!out.includes(b)) ) { out.push(b); }
+    else if ( (u === b) && (!out.includes(a)) ) { out.push(a); }
+    return out;
+  };
+
+  disc[root] = 0;
+  low[root]  = 0;
+  let cnt = 1, rootkids = 0;
+
+  // Stack frames: vertex, parent, neighbour list, next index.
+  //
+  const sU = [root], sP = [-1], sL = [nb(root)], sI = [0];
+  while (sU.length > 0) {
+    const top = sU.length - 1;
+    const u = sU[top], par = sP[top], L = sL[top];
+    let adv = false;
+    while (sI[top] < L.length) {
+      const v = L[sI[top]];
+      sI[top]++;
+      if (disc[v] < 0) {
+        disc[v] = cnt;
+        low[v]  = cnt;
+        cnt++;
+        sU.push(v);
+        sP.push(u);
+        sL.push(nb(v));
+        sI.push(0);
+        adv = true;
+        break;
+      }
+      else if (v !== par) {
+        if (disc[v] < low[u]) { low[u] = disc[v]; }
+      }
+    }
+    if (adv) { continue; }
+    sU.pop();
+    sP.pop();
+    sL.pop();
+    sI.pop();
+    if (par >= 0) {
+      if (low[u] < low[par]) { low[par] = low[u]; }
+      if      (par === root)          { rootkids++; }
+      else if (low[u] >= disc[par])   { return false; }
+    }
+  }
+  if (cnt !== Ul.length) { return false; }
+  return ( rootkids <= 1 );
+}
+
+// ---------------------------------------------------------------------------------------------
+// S3: findFactor (FindFactor.lean) with the layers as BFS distances; S3b warm start when `warm`.
+// Justifications: hpst_fast.py `findFactor`.
+// ---------------------------------------------------------------------------------------------
+
+function findFactor(cx, inU, Ul, s, t, stats, warm) {
+  stats.inc('findFactor');
+  const N = cx.N;
+  const F    = new Uint8Array(2 * N);
+  const degA = new Int32Array(N);
+  const dist = new Int32Array(N).fill(-1);
+  const n = Ul.length;
+
+  const dd     = (z) => ( ((z === s) || (z === t)) ? 1 : 2 );
+  const isEdge = (e) => ( (inU[e >> 1] === 1) && (inU[cx.eq(e)] === 1) );
+
+  if (warm) {
+    for (const z of Ul) {
+      for (const e of [cx.eR(z), cx.eU(z)]) {
+        if (isEdge(e)) {
+          const q = cx.eq(e);
+          if ( (degA[z] < dd(z)) && (degA[q] < dd(q)) ) {
+            F[e] = 1;
+            degA[z]++;
+            degA[q]++;
+          }
+        }
+      }
+    }
+  }
+
+  let reached = [];
+  for (let it = 0; it < (n + 1); it++) {
+    for (const z of reached) { dist[z] = -1; }
+    reached = [];
+    let fr = [];
+    for (const z of Ul) {
+      if ( (cx.par[z] === 0) && (degA[z] < dd(z)) ) {
+        fr.push(z);
+        dist[z] = 0;
+        reached.push(z);
+      }
+    }
+    let k = 0;
+    while ( (fr.length > 0) && (k < n) ) {
+      const nf = [];
+      for (const u of fr) {
+        const blk = (cx.par[u] === 0);
+        for (const e of cx.inc4(u)) {
+          if ( isEdge(e) && ( blk ? (F[e] === 0) : (F[e] === 1) ) ) {
+            const v = cx.other(e, u);
+            if (dist[v] < 0) {
+              dist[v] = k + 1;
+              nf.push(v);
+              reached.push(v);
+            }
+          }
+        }
+      }
+      fr = nf;
+      k++;
+    }
+    let w = -1;
+    for (const z of reached) {
+      if ( (cx.par[z] === 1) && (degA[z] < dd(z)) ) {
+        if ( (w < 0) || (cx.lexkey[z] < cx.lexkey[w]) ) { w = z; }
+      }
+    }
+    if (w < 0) { break; }
+    const F0 = F.slice();
+    let v = w;
+    k = n - 1;
+    while (k >= 0) {
+      const dv = dist[v];
+      if (dv <= k) {
+        k = dv - 1;
+        continue;
+      }
+      const blk = (cx.par[v] === 0);
+      let ee = -1;
+      for (const e of cx.inc4(v)) {
+        if (isEdge(e)) {
+          const o = cx.other(e, v);
+          const dO = dist[o];
+          if ( (dO >= 0) && (dO <= k) && ( blk ? (F0[e] === 1) : (F0[e] !== 1) ) ) {
+            ee = e;
+            break;
+          }
+        }
+      }
+      if (ee < 0) { break; }
+      const want = ( blk ? 0 : 1 );
+      if (F[ee] !== want) {
+        F[ee] = want;
+        const dlt = ( want ? 1 : -1 );
+        degA[ee >> 1]   += dlt;
+        degA[cx.eq(ee)] += dlt;
+      }
+      v = cx.other(ee, v);
+      k--;
+    }
+  }
+  for (const z of Ul) {
+    if (degA[z] !== dd(z)) { return null; }
+  }
+  return F;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The phase and the loop (SAlg.lean, SPhaseAlg.lean, SheffComp.lean, TwoPhS4.lean), with S2:
+// one component labelling per factor state. A bridge is [q, a, len]; a phase outcome is
+// { kind: 'fuel' | 'stuck' | 'merge' | 'odd' | 'twist', c, b }.
+// ---------------------------------------------------------------------------------------------
+
+class Run {
+  constructor(cx, inU, Ul, p, q, stats) {
+    this.cx  = cx;
+    this.inU = inU;
+    this.Wl  = Ul.concat([p, q]);
+    this.nU  = Ul.length;
+    this.cells   = [];
+    this.cellset = new Uint8Array(cx.N);
+    for (const c of Ul) {
+      if (cx.isCell(inU, c)) {
+        this.cells.push(c);
+        this.cellset[c] = 1;
+      }
+    }
+    this.stats   = stats;
+    this.lab     = new Int32Array(cx.N).fill(-1);
+    this.labeled = [];
+  }
+
+  labels(H) {
+    const cx = this.cx, lab = this.lab;
+    for (const x of this.labeled) { lab[x] = -1; }
+    const labeled = [];
+    let k = 0;
+    for (const x of this.Wl) {
+      if (lab[x] >= 0) { continue; }
+      lab[x] = k;
+      labeled.push(x);
+      const st = [x];
+      while (st.length > 0) {
+        const u = st.pop();
+        for (const e of cx.inc4(u)) {
+          if (H[e] === 1) {
+            const v = cx.other(e, u);
+            if (lab[v] < 0) {
+              lab[v] = k;
+              labeled.push(v);
+              st.push(v);
+            }
+          }
+        }
+      }
+      k++;
+    }
+    this.labeled = labeled;
+    return k;
+  }
+
+  conn(x, y) {
+    if (x === y) { return true; }
+    const a = this.lab[x];
+    return ( (a >= 0) && (a === this.lab[y]) );
+  }
+
+  cut(c) {
+    const Wd = this.cx.Wd;
+    return !( this.conn(c, c + 1) && this.conn(c, c + Wd + 1) && this.conn(c, c + Wd) );
+  }
+
+  critB(H, q, a) {
+    const cx = this.cx;
+    const b1 = cx.back1(q, a), b2 = cx.back2(q, a), f1 = cx.front1(q, a), f2 = cx.front2(q, a);
+    return ( this.conn(b1, b2) && this.conn(f1, f2) && (!this.conn(b1, f1)) &&
+             (H[cx.sideEdge(q, OPP[a])] === 1) && (H[cx.sideEdge(q, a)] !== 1) );
+  }
+
+  // Connectivity in a modified state (no labelling): DFS with early exit.
+  //
+  bfsConn(H, x, y) {
+    if (x === y) { return true; }
+    const cx = this.cx, mark = cx.mark, g = cx.newGen();
+    mark[x] = g;
+    const st = [x];
+    while (st.length > 0) {
+      const u = st.pop();
+      for (const e of cx.inc4(u)) {
+        if (H[e] === 1) {
+          const v = cx.other(e, u);
+          if (v === y) { return true; }
+          if (mark[v] !== g) {
+            mark[v] = g;
+            st.push(v);
+          }
+        }
+      }
+    }
+    return false;
+  }
+
+  // SAlg.lean `scan`: returns j > 0 for ('row', j), -j for ('stuck', j), 0 for none.
+  //
+  scan(H, q, a) {
+    const cx = this.cx;
+    const o  = outArc(cx, H, q, a);
+    const st = cx.step[a];
+    let j = 1, fuel = this.nU + 1;
+    while (fuel > 0) {
+      if (outArc(cx, H, q + ((j - 1) * st), a) !== o) { return j; }
+      const c = q + (j * st);
+      if ( (this.cellset[c] !== 1) || this.cut(c) ) { return -j; }
+      fuel--;
+      j++;
+    }
+    return 0;
+  }
+
+  bcell(b, j) { return b[0] + (j * this.cx.step[b[1]]); }
+
+  bE(b) { return this.bcell(b, b[2] - 1); }
+
+  // SPhaseAlg.lean `phase`. H is modified in place; returns [BS, out].
+  //
+  phase(n, H) {
+    const cx = this.cx;
+    this.stats.inc('phases');
+    const BS = [];
+    const pairSq = new Set(), brSq = new Set();
+    this.labels(H);
+    for (;;) {
+      if (n === 0) { return [BS, { kind: 'fuel' }]; }
+      let mc = -1;
+      for (const c of this.cells) {
+        if ( alt(cx, H, c) && this.cut(c) && (!pairSq.has(c)) ) {
+          mc = c;
+          break;
+        }
+      }
+      if (mc >= 0) { return [BS, { kind: 'merge', c: mc }]; }
+      let b = null;
+      for (const q of this.cells) {
+        if (brSq.has(q)) { continue; }
+        for (const a of [SB, ST, SL, SR]) {
+          if (this.critB(H, q, a)) {
+            const e = this.scan(H, q, a);
+            if (e > 0) {
+              b = [q, a, e];
+              break;
+            }
+          }
+        }
+        if (b !== null) { break; }
+      }
+      if (b === null) { return [BS, { kind: 'stuck' }]; }
+      if ((b[2] % 2) === 1) { return [BS, { kind: 'odd', b: b }]; }
+      const E = this.bE(b);
+      flip(cx, H, E);
+      if (!this.bfsConn(H, cx.back1(E, b[1]), cx.front1(E, b[1]))) {
+        this.stats.inc('bridges');
+        BS.unshift(b);
+        pairSq.add(this.bcell(b, b[2] - 2));
+        pairSq.add(E);
+        for (let j = 0; j < b[2]; j++) { brSq.add(this.bcell(b, j)); }
+        this.labels(H);
+        n--;
+      }
+      else {
+        flip(cx, H, E);
+        return [BS, { kind: 'twist', b: b }];
+      }
+    }
+  }
+
+  // SheffComp.lean `planAB` on a copy of H.
+  //
+  planAB(H, BS, uv) {
+    const cx = this.cx;
+    const Hc = H.slice();
+    const out = [];
+    for (const b of BS) {
+      flip(cx, Hc, this.bE(b));
+      if (this.bfsConn(Hc, uv[0], uv[1])) {
+        out.push(true);
+        uv = [cx.back1(b[0], b[1]), cx.front1(b[0], b[1])];
+      }
+      else {
+        out.push(false);
+      }
+    }
+    return out;
+  }
+
+  mergePair(H, X) {
+    const a = ( (H[2 * X] === 1) ? ST : SR );
+    return [a, [this.cx.back1(X, a), this.cx.front1(X, a)]];
+  }
+
+  // SheffComp.lean `goodB`; the plan is computed only when some bridge needs it (same value).
+  //
+  goodB(H, BS, pairSq, X) {
+    const cx = this.cx;
+    if (!( alt(cx, H, X) && this.cut(X) && (!pairSq.has(X)) )) { return false; }
+    const need = [];
+    for (let i = 0; i < BS.length; i++) {
+      const b = BS[i];
+      if (X === (this.bE(b) + cx.step[b[1]])) { need.push(i); }
+    }
+    if (need.length === 0) { return true; }
+    const plan = this.planAB(H, BS, this.mergePair(H, X)[1]);
+    return need.every((i) => plan[i]);
+  }
+
+  // SheffComp.lean `reduceOutC`; H is consumed.
+  //
+  reduceOutC(H, BS, out) {
+    const cx = this.cx;
+    this.stats.inc('reductions');
+    let uv, first;
+    if (out.kind === 'merge') {
+      const pairSq = new Set();
+      for (const b of BS) {
+        pairSq.add(this.bcell(b, b[2] - 2));
+        pairSq.add(this.bE(b));
+      }
+      let X = out.c;
+      for (const Y of this.cells) {
+        if (this.goodB(H, BS, pairSq, Y)) {
+          X = Y;
+          break;
+        }
+      }
+      uv    = this.mergePair(H, X)[1];
+      first = [X, 0, 1];
+    }
+    else {
+      const b = out.b;
+      uv    = [cx.back1(b[0], b[1]), cx.front1(b[0], b[1])];
+      first = [b[0], b[1], b[2]];
+    }
+    const plan = this.planAB(H, BS, uv);
+    const ops = [first];
+    for (let i = 0; i < BS.length; i++) {
+      const b = BS[i];
+      ops.push( plan[i] ? [b[0], b[1], b[2] - 1] : [this.bE(b), b[1], 1] );
+    }
+    for (const op of ops) {
+      const st = cx.step[op[1]];
+      for (let j = 0; j < op[2]; j++) { flip(cx, H, op[0] + (j * st)); }
+    }
+    return H;
+  }
+
+  // TwoPhS4.lean `runSC2`. Returns the final factor or null.
+  //
+  runSC2(n, G) {
+    this.stats.inc('runSC2');
+    let H = G;
+    const nW = this.Wl.length;
+    for (;;) {
+      if (this.labels(H) === 1) { return H; }
+      if (n === 0) { return null; }
+      const r = this.phase(nW + 1, H);
+      const BS = r[0], out = r[1];
+      if ( (out.kind === 'stuck') || (out.kind === 'fuel') ) {
+        this.stats.inc('runs_stuck');
+        return null;
+      }
+      H = this.reduceOutC(H, BS, out);
+      n--;
+    }
+  }
+}
+
+function factorPath(cx, F, s, t, drop) {
+  for (const e of drop) { F[e] = 0; }
+  const path = [s];
+  let prev = -1, cur = s;
+  while (cur !== t) {
+    let nxt = -1, cnt = 0;
+    for (const e of cx.inc4(cur)) {
+      if (F[e] === 1) {
+        const v = cx.other(e, cur);
+        if (v !== prev) {
+          nxt = v;
+          cnt++;
+        }
+      }
+    }
+    if (cnt !== 1) { throw new Error("factorPath: not a path"); }
+    prev = cur;
+    cur  = nxt;
+    path.push(cur);
+  }
+  for (const e of drop) { F[e] = 1; }
+  return path;
+}
+
+// ---------------------------------------------------------------------------------------------
+// S4: class search (HoleRelax.lean / HoleTry.lean); `classPotential` by a bucket longest-path
+// computation (Dial's algorithm, weights 0 / -1). Justification: hpst_fast.py S4.
+// The potential f is an Int32Array over all ids, 0 outside boxSquares (Lean: cells outside boxSquares are 0).
+// ---------------------------------------------------------------------------------------------
+
+function box(cx, Ul) {
+  const Wd = cx.Wd;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const p of Ul) {
+    const x = p % Wd, y = Math.floor(p / Wd);
+    if (x < x0) { x0 = x; }
+    if (x > x1) { x1 = x; }
+    if (y < y0) { y0 = y; }
+    if (y > y1) { y1 = y; }
+  }
+  return [x0, x1, y0, y1];
+}
+
+// `boxSquares`, x-major; with a membership mask.
+//
+function boxSquares(cx, Ul) {
+  const bx = box(cx, Ul);
+  const S = [];
+  const inS = new Uint8Array(cx.N);
+  for (let i = 0; i < (bx[1] - bx[0]); i++) {
+    for (let j = 0; j < (bx[3] - bx[2]); j++) {
+      const c = (bx[0] + i) + ((bx[2] + j) * cx.Wd);
+      S.push(c);
+      inS[c] = 1;
+    }
+  }
+  return { S: S, inS: inS, W: (bx[1] - bx[0]) };
+}
+
+function sv(cx, F, e) { return ( up(cx, F, e) ? 1 : -1 ); }
+
+// Weight of the lowerBound term of cell s whose source cell is s - Wd (k = 0, edge 2s), s - 1
+// (k = 1, edge 2s + 1), s + Wd (k = 2, edge 2(s + Wd)), s + 1 (k = 3, edge 2(s + 1) + 1).
+//
+function termW(cx, inU, F, e, below) {
+  if ( (inU[e >> 1] === 1) && (inU[cx.eq(e)] === 1) ) {
+    const v = sv(cx, F, e);
+    return ( below ? Math.min(0, v) : -Math.max(0, v) );
+  }
+  return 0;
+}
+
+function kPotFast(cx, inU, K, F, as, hs) {
+  const S = K.S, inS = K.inS, W = K.W, Wd = cx.Wd;
+  const f = new Int32Array(cx.N);
+  const look = new Map();
+  for (let i = 0; i < as.length; i++) {
+    if (!look.has(as[i])) { look.set(as[i], hs[i]); }
+  }
+  for (const s of S) { f[s] = ( look.has(s) ? look.get(s) : -W ); }
+
+  // The four terms of s: [source cell, edge, below].
+  //
+  const terms = (s) => [ [s - Wd, 2 * s, true], [s - 1, (2 * s) + 1, true],
+                         [s + Wd, 2 * (s + Wd), false], [s + 1, (2 * (s + 1)) + 1, false] ];
+
+  // Cells outside S are fixed at 0 and act as sources.
+  //
+  for (const s of S) {
+    for (const tm of terms(s)) {
+      if (inS[tm[0]] !== 1) {
+        const w = termW(cx, inU, F, tm[1], tm[2]);
+        if (w > f[s]) { f[s] = w; }
+      }
+    }
+  }
+
+  // Dial's algorithm, largest value first. Values stay in [lo, hi]: they only increase from
+  // the initial values, and a pushed value v + w (w <= 0) is pushed only when above f.
+  //
+  let lo = Infinity, hi = -Infinity;
+  for (const s of S) {
+    if (f[s] < lo) { lo = f[s]; }
+    if (f[s] > hi) { hi = f[s]; }
+  }
+  if (S.length === 0) { return f; }
+  const buckets = [];
+  for (let v = lo; v <= hi; v++) { buckets.push([]); }
+  for (const s of S) { buckets[f[s] - lo].push(s); }
+  const done = new Uint8Array(cx.N);
+  for (let v = hi; v >= lo; v--) {
+    const lst = buckets[v - lo];
+    for (let i = 0; i < lst.length; i++) {
+      const s = lst[i];
+      if ( (done[s] === 1) || (f[s] !== v) ) { continue; }
+      done[s] = 1;
+
+      // Terms (s, w) of the cells s2 next to s: s2 = s + Wd has source s by its edge 2 s2
+      // (below), s2 = s + 1 by 2 s2 + 1 (below), s2 = s - Wd by 2 s (above), s2 = s - 1 by
+      // 2 s + 1 (above).
+      //
+      const nb = [ [s + Wd, 2 * (s + Wd), true], [s + 1, (2 * (s + 1)) + 1, true],
+                   [s - Wd, 2 * s, false], [s - 1, (2 * s) + 1, false] ];
+      for (const x of nb) {
+        const s2 = x[0];
+        if ( (inS[s2] !== 1) || (done[s2] === 1) ) { continue; }
+        const w = termW(cx, inU, F, x[1], x[2]);
+        if ((v + w) > f[s2]) {
+          f[s2] = v + w;
+          buckets[(v + w) - lo].push(s2);
+        }
+      }
+    }
+  }
+  return f;
+}
+
+function kCheckFast(cx, inU, S, F, f, as, hs) {
+  const Wd = cx.Wd;
+  for (const s of S) {
+    for (const e of [2 * s, (2 * s) + 1, 2 * (s + Wd), (2 * (s + 1)) + 1]) {
+      const dlt = f[e >> 1] - f[cx.lo(e)];
+      if (dlt !== 0) {
+        if (!( (inU[e >> 1] === 1) && (inU[cx.eq(e)] === 1) && (dlt === sv(cx, F, e)) )) {
+          return false;
+        }
+      }
+    }
+  }
+  for (let i = 0; i < as.length; i++) {
+    if (f[as[i]] !== hs[i]) { return false; }
+  }
+  return true;
+}
+
+function kFindFast(cx, inU, K, F, as, hs, stats) {
+  stats.inc('classSearch');
+  const f = kPotFast(cx, inU, K, F, as, hs);
+  const S = K.S;
+  if (!kCheckFast(cx, inU, S, F, f, as, hs)) { return null; }
+  stats.inc('classSearch_some');
+  const G = F.slice();
+  const Wd = cx.Wd;
+  const seen = new Uint8Array(2 * cx.N);
+  for (const s of S) {
+    for (const e of [2 * s, (2 * s) + 1, 2 * (s + Wd), (2 * (s + 1)) + 1]) {
+      if (seen[e] === 1) { continue; }
+      seen[e] = 1;
+      const p = e >> 1;
+      if ( (inU[p] === 1) && (inU[cx.eq(e)] === 1) && (f[p] !== f[cx.lo(e)]) ) { G[e] ^= 1; }
+    }
+  }
+  return G;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The solver: walks (TwoPhWalk.lean, HoleWalk.lean) and final tests, on a mutable set U.
+// A walk returns a path (array of ids) or null.
+// ---------------------------------------------------------------------------------------------
+
+class Solver {
+  constructor(V, order = 'abs', prune = true, memo = true) {
+    this.cx = new Ctx(V);
+    const cx = this.cx;
+    this.inU = new Uint8Array(cx.N);
+    for (const p of cx.Vids) { this.inU[p] = 1; }
+    this.cnt     = cx.Vids.length;
+    this.deleted = [];
+    this.order   = order;
+
+    // Lean fuels: `boundaryEndpoints` calls `boundaryEndpointsWalk` with 12, `holeCase` calls `holeCaseWalk` with 10.
+    //
+    this.fuelA = 12;
+    this.fuelG = 10;
+    this.prune = prune;
+    this.memo  = memo;
+    this.fail  = new Set();
+    this.stats = new Stats();
+  }
+
+  Ul() {
+    const inU = this.inU, out = [];
+    for (const p of this.cx.Vids) {
+      if (inU[p] === 1) { out.push(p); }
+    }
+    return out;
+  }
+
+  del(p) {
+    this.inU[p] = 0;
+    this.cnt--;
+    this.deleted.push(p);
+  }
+
+  restore(p) {
+    this.inU[p] = 1;
+    this.cnt++;
+    this.deleted.pop();
+  }
+
+  key(a, b) {
+    const d = this.deleted.slice().sort((x, y) => (x - y));
+    return d.join(',') + '|' + Math.min(a, b) + ',' + Math.max(a, b);
+  }
+
+  // S6 + S7: may the subproblem (current U, a, b) have a Hamiltonian path?
+  //
+  viable(a, b) {
+    if ( this.memo && this.fail.has(this.key(a, b)) ) {
+      this.stats.inc('memo_hits');
+      return false;
+    }
+    if (this.prune) {
+      const t0 = now();
+      const ok = nec(this.cx, this.inU, this.Ul(), a, b);
+      this.stats.addTime('prune', now() - t0);
+      if (!ok) {
+        this.stats.inc('pruned');
+        return false;
+      }
+    }
+    return true;
+  }
+
+  failed(a, b) {
+    if (this.memo) { this.fail.add(this.key(a, b)); }
+  }
+
+  // TwoPhWalk.lean `isFar`: equal or king distance >= 2.
+  //
+  isFar(t, s) {
+    const Wd = this.cx.Wd;
+    const dx = Math.abs((t % Wd) - (s % Wd));
+    const dy = Math.abs(Math.floor(t / Wd) - Math.floor(s / Wd));
+    return ( (t === s) || (!( (dx <= 1) && (dy <= 1) )) );
+  }
+
+  // TwoPhWalk.lean `phantomsOpposed` (StuckL4.lean `Opp`) on ids.
+  //
+  phantomsOpposed(a, ma, b, mb) {
+    const Wd = this.cx.Wd;
+    const dx = (b % Wd) - (a % Wd);
+    const dy = Math.floor(b / Wd) - Math.floor(a / Wd);
+    return ( ( (dx === 2)  && (Math.abs(dy) <= 2) && (ma === (a - 1))  && (mb === (b + 1)) ) ||
+             ( (dx === -2) && (Math.abs(dy) <= 2) && (ma === (a + 1))  && (mb === (b - 1)) ) ||
+             ( (dy === 2)  && (Math.abs(dx) <= 2) && (ma === (a - Wd)) && (mb === (b + Wd)) ) ||
+             ( (dy === -2) && (Math.abs(dx) <= 2) && (ma === (a + Wd)) && (mb === (b - Wd)) ) );
+  }
+
+  // TwoPhWalk.lean `isUsablePhantom`.
+  //
+  isUsablePhantom(s, q, t, x) {
+    return ( (this.inU[x[0]] !== 1) && (x[0] !== q) && (!this.phantomsOpposed(t, x[0], s, q)) );
+  }
+
+  nbrsL(t) {
+    const cx = this.cx;
+    return [ [t + 1, cx.eR(t)], [t - 1, cx.eL(t)], [t + cx.Wd, cx.eU(t)], [t - cx.Wd, cx.eD(t)] ];
+  }
+
+  two(t, s) {
+    for (const x of this.nbrsL(t)) {
+      if (x[0] === s) { return [s, t]; }
+    }
+    return null;
+  }
+
+  // TwoPhS4.lean `hpSheffC2` (final test of boundaryEndpoints).
+  //
+  hpSheffC2(s, t, p, q, e0, e1) {
+    const st = this.stats;
+    st.inc('final_tests');
+    const Ul = this.Ul();
+    let t0 = now();
+    const R = findFactor(this.cx, this.inU, Ul, s, t, st, (this.order !== 'lean'));
+    st.addTime('findFactor', now() - t0);
+    let res = null;
+    if (R !== null) {
+      R[e0] = 1;
+      R[e1] = 1;
+      t0 = now();
+      const G = (new Run(this.cx, this.inU, Ul, p, q, st)).runSC2(Ul.length + 2, R);
+      st.addTime('loop', now() - t0);
+      if (G !== null) { res = factorPath(this.cx, G, s, t, [e0, e1]); }
+    }
+    return res;
+  }
+
+  // S5: classes |h| <= boxWidth, by |h| ascending (order 'abs') or Lean's -|V| .. |V|.
+  //
+  classes(Ul) {
+    const n = Ul.length;
+    const bx = box(this.cx, Ul);
+    const kw = bx[1] - bx[0];
+    const hs = [];
+    for (let i = 0; i < ((2 * n) + 1); i++) {
+      const h = i - n;
+      if (Math.abs(h) <= kw) { hs.push(h); }
+    }
+    if (this.order === 'abs') {
+      hs.sort((a, b) => ( (Math.abs(a) !== Math.abs(b)) ? (Math.abs(a) - Math.abs(b)) : (a - b) ));
+    }
+    return hs;
+  }
+
+  // HoleWalk.lean `oneHoleFinalTest` / HoleTwoV.lean `twoHoleFinalTest` (r = null for one hole).
+  //
+  oneHoleFinalTest(s, w, t, r, q, e0, e1) {
+    const cx = this.cx, st = this.stats;
+    st.inc('final_tests');
+    const Ul = this.Ul();
+    let res = null;
+    const bx = box(cx, Ul);
+    const narrow = ( ((bx[1] - bx[0]) < Ul.length) && ((bx[3] - bx[2]) < Ul.length) );
+    if (narrow) {
+      let t0 = now();
+      const R = findFactor(cx, this.inU, Ul, s, w, st, (this.order !== 'lean'));
+      st.addTime('findFactor', now() - t0);
+      if (R !== null) {
+        R[e0] = 1;
+        R[e1] = 1;
+        const hs = this.classes(Ul);
+        const cl = [];
+        if (r === null) {
+          for (const h of hs) { cl.push([[t], [h]]); }
+        }
+        else {
+          for (const h1 of hs) {
+            for (const h2 of hs) { cl.push([[t, r], [h1, h2]]); }
+          }
+          if (this.order === 'abs') {
+            const key = (x) => (Math.abs(x[1][0]) + Math.abs(x[1][1]));
+            cl.sort((a, b) => ( (key(a) !== key(b)) ? (key(a) - key(b)) :
+                                ( (a[1][0] !== b[1][0]) ? (a[1][0] - b[1][0]) :
+                                  (a[1][1] - b[1][1]) ) ));
+          }
+        }
+        const K = boxSquares(cx, Ul);
+        for (const c of cl) {
+          t0 = now();
+          const G = kFindFast(cx, this.inU, K, R, c[0], c[1], st);
+          st.addTime('classes', now() - t0);
+          if (G === null) { continue; }
+          t0 = now();
+          const G2 = (new Run(cx, this.inU, Ul, t, q, st)).runSC2(Ul.length + 2, G);
+          st.addTime('loop', now() - t0);
+          if (G2 !== null) {
+            res = factorPath(cx, G2, s, w, [e0, e1]);
+            break;
+          }
+        }
+      }
+    }
+    return res;
+  }
+
+  // TwoPhWalk.lean `boundaryEndpointsWalk`.
+  //
+  boundaryEndpointsWalk(s, q, e1, n, t) {
+    this.stats.inc('walk_nodes');
+    if (n === 0) { return null; }
+    if (this.cnt <= 2) { return this.two(t, s); }
+    let x = null;
+    for (const y of this.nbrsL(t)) {
+      if (this.isUsablePhantom(s, q, t, y)) {
+        x = y;
+        break;
+      }
+    }
+    if ( (x !== null) && this.isFar(t, s) ) { return this.hpSheffC2(s, t, x[0], q, x[1], e1); }
+    for (const y of this.nbrsL(t)) {
+      if ( (this.inU[y[0]] === 1) && (y[0] !== s) ) {
+        this.del(t);
+        let P = null;
+        if (this.viable(s, y[0])) {
+          P = this.boundaryEndpointsWalk(s, q, e1, n - 1, y[0]);
+          if (P === null) { this.failed(s, y[0]); }
+        }
+        this.restore(t);
+        if (P !== null) {
+          P.push(t);
+          return P;
+        }
+      }
+    }
+    return null;
+  }
+
+  // TwoPhWalk.lean `boundaryEndpoints`.
+  //
+  boundaryEndpoints(s, t) {
+    if (this.cnt <= 2) { return this.two(t, s); }
+    let x = null;
+    for (const y of this.nbrsL(s)) {
+      if (this.inU[y[0]] !== 1) {
+        x = y;
+        break;
+      }
+    }
+    if (x !== null) { return this.boundaryEndpointsWalk(s, x[0], x[1], this.fuelA, t); }
+    for (const y of this.nbrsL(s)) {
+      if ( (this.inU[y[0]] === 1) && (y[0] !== t) ) {
+        this.del(s);
+        let P = null;
+        if (this.viable(y[0], t)) {
+          P = this.boundaryEndpointsWalk(y[0], s, y[1], this.fuelA, t);
+          if (P === null) { this.failed(y[0], t); }
+        }
+        this.restore(s);
+        if (P !== null) { return [s].concat(P); }
+      }
+    }
+    return null;
+  }
+
+  // HoleWalk.lean `holeCaseWalk` (fin = [t, r, e0]; w's phantom pw = t).
+  //
+  holeCaseWalk(fin, w, pw, n, s, q, e1) {
+    this.stats.inc('walk_nodes');
+    if (n === 0) { return null; }
+    if (this.cnt <= 2) {
+      for (const x of this.nbrsL(w)) {
+        if (x[0] === s) { return [s, w]; }
+      }
+      return null;
+    }
+    if ( this.isFar(w, s) && (!this.phantomsOpposed(w, pw, s, q)) ) {
+      return this.oneHoleFinalTest(s, w, fin[0], fin[1], q, fin[2], e1);
+    }
+    for (const x of this.nbrsL(s)) {
+      if ( (this.inU[x[0]] === 1) && (x[0] !== w) ) {
+        this.del(s);
+        let P = null;
+        if (this.viable(x[0], w)) {
+          P = this.holeCaseWalk(fin, w, pw, n - 1, x[0], s, x[1]);
+          if (P === null) { this.failed(x[0], w); }
+        }
+        this.restore(s);
+        if (P !== null) { return [s].concat(P); }
+      }
+    }
+    return null;
+  }
+
+  // HoleWalk.lean `holeCase` with the final test oneHoleFinalTest (r = null) or twoHoleFinalTest (r = original s).
+  //
+  holeCase(s, t, r) {
+    if (this.cnt <= 2) { return this.two(t, s); }
+    for (const y of this.nbrsL(t)) {
+      if ( (this.inU[y[0]] === 1) && (y[0] !== s) ) {
+        this.del(t);
+        let P = null;
+        if (this.viable(s, y[0])) {
+          if (this.cnt <= 2) {
+            for (const x of this.nbrsL(y[0])) {
+              if (x[0] === s) {
+                P = [s, y[0]];
+                break;
+              }
+            }
+          }
+          else {
+            for (const x of this.nbrsL(s)) {
+              if ( (this.inU[x[0]] === 1) && (x[0] !== y[0]) ) {
+                this.del(s);
+                let P2 = null;
+                if (this.viable(x[0], y[0])) {
+                  P2 = this.holeCaseWalk([t, r, y[1]], y[0], t, this.fuelG, x[0], s, x[1]);
+                  if (P2 === null) { this.failed(x[0], y[0]); }
+                }
+                this.restore(s);
+                if (P2 !== null) {
+                  P = [s].concat(P2);
+                  break;
+                }
+              }
+            }
+          }
+          if (P === null) { this.failed(s, y[0]); }
+        }
+        this.restore(t);
+        if (P !== null) {
+          P.push(t);
+          return P;
+        }
+      }
+    }
+    return null;
+  }
+
+  isInner(p) {
+    const cx = this.cx, Wd = cx.Wd;
+    return ( cx.isCell(this.inU, p - Wd - 1) && cx.isCell(this.inU, p - Wd) &&
+             cx.isCell(this.inU, p - 1) && cx.isCell(this.inU, p) );
+  }
+
+  // HPFinal.lean `decideHamPath` on ids.
+  //
+  decideHamPath(s, t) {
+    if (this.isInner(s)) {
+      if (this.isInner(t)) { return this.holeCase(s, t, s); }
+      const P = this.holeCase(t, s, null);
+      return ( (P === null) ? null : P.reverse() );
+    }
+    if (this.isInner(t)) { return this.holeCase(s, t, null); }
+    return this.boundaryEndpoints(s, t);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// S8: heuristic yes-first (hpst_fast.py `heuristic_path`), with an explicit stack instead of
+// recursion. DFS from s, Warnsdorff order (fewest free neighbours, then Manhattan distance to
+// t), the degree rule, a connectivity check every fourth depth, within a node budget and a
+// time box. Returns a path of ids or null.
+// ---------------------------------------------------------------------------------------------
+
+function heuristicPath(cx, inU, Ul, s, t, timeBox, nodeBox) {
+  const n = Ul.length, Wd = cx.Wd;
+  const vis  = new Uint8Array(cx.N);
+  const free = new Int32Array(cx.N);
+  let nvis = 1;
+  vis[s] = 1;
+  for (const p of Ul) { free[p] = inU[p + 1] + inU[p - 1] + inU[p + Wd] + inU[p - Wd]; }
+  for (const v of cx.nbrs4(s)) {
+    if (inU[v] === 1) { free[v]--; }
+  }
+  const path = [s];
+  const tEnd = now() + timeBox;
+  let nodes = 0;
+  const tx = (t % Wd), ty = Math.floor(t / Wd);
+  const mark = cx.mark;
+
+  const connected = (cur) => {
+    const g = cx.newGen();
+    mark[cur] = g;
+    let cnt = 1;
+    const st = [cur];
+    while (st.length > 0) {
+      const u = st.pop();
+      for (const v of cx.nbrs4(u)) {
+        if ( (inU[v] === 1) && (vis[v] !== 1) && (mark[v] !== g) ) {
+          mark[v] = g;
+          cnt++;
+          st.push(v);
+        }
+      }
+    }
+    return ( cnt === ((n - nvis) + 1) );
+  };
+
+  // Entering a node: true / false for a decided node, else the sorted candidate list. Throws
+  // 'budget' when the node or time budget is exceeded.
+  //
+  const enter = (cur) => {
+    nodes++;
+    if ( (nodes > nodeBox) || ( ((nodes & 255) === 0) && (now() > tEnd) ) ) { throw 'budget'; }
+    if (nvis === n) { return ( cur === t ); }
+    if ( ((nvis & 3) === 0) && (!connected(cur)) ) { return false; }
+    let cand = [];
+    let must = -1;
+    for (const v of cx.nbrs4(cur)) {
+      if ( (inU[v] === 1) && (vis[v] !== 1) ) {
+        if ( (v === t) && (nvis < (n - 1)) ) { continue; }
+        if ( (v !== t) && (free[v] <= 1) ) {
+          if (must >= 0) { return false; }
+          must = v;
+        }
+        cand.push(v);
+      }
+    }
+    if (must >= 0) { cand = [must]; }
+    const md = (v) => (Math.abs((v % Wd) - tx) + Math.abs(Math.floor(v / Wd) - ty));
+    cand.sort((a, b) => ( (free[a] !== free[b]) ? (free[a] - free[b]) : (md(a) - md(b)) ));
+    return cand;
+  };
+
+  const apply = (v) => {
+    vis[v] = 1;
+    nvis++;
+    path.push(v);
+    for (const u of cx.nbrs4(v)) {
+      if (inU[u] === 1) { free[u]--; }
+    }
+
+    // A neighbour other than t left with no free neighbour after this step is dead.
+    //
+    for (const u of cx.nbrs4(v)) {
+      if ( (inU[u] === 1) && (vis[u] !== 1) && (u !== t) && (free[u] < 1) ) { return false; }
+    }
+    return true;
+  };
+
+  const undo = (v) => {
+    for (const u of cx.nbrs4(v)) {
+      if (inU[u] === 1) { free[u]++; }
+    }
+    path.pop();
+    vis[v] = 0;
+    nvis--;
+  };
+
+  try {
+    const r0 = enter(s);
+    if (r0 === true)  { return path.slice(); }
+    if (r0 === false) { return null; }
+
+    // Frames: candidate list and index of the candidate currently applied (-1: none yet).
+    //
+    const fC = [r0], fI = [-1];
+    while (fC.length > 0) {
+      const top = fC.length - 1;
+      const C = fC[top];
+      if (fI[top] >= 0) { undo(C[fI[top]]); }
+      fI[top]++;
+      if (fI[top] >= C.length) {
+        fC.pop();
+        fI.pop();
+        continue;
+      }
+      const v = C[fI[top]];
+      if (!apply(v)) { continue; }
+      const r = enter(v);
+      if (r === true) { return path.slice(); }
+      if (r === false) { continue; }
+      fC.push(r);
+      fI.push(-1);
+    }
+  }
+  catch (ex) {
+    if (ex === 'budget') { return null; }
+    throw ex;
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Input checks, verification, parsing and drawing (shared by cli.js and browser use).
+// ---------------------------------------------------------------------------------------------
+
+const keyOf = (p) => (p[0] + ',' + p[1]);
+
+// Basics.lean `Solid`: every missing point of the box (margin 1) reaches the outside by king
+// moves through missing points.
+//
+function isSolid(V) {
+  if (V.length === 0) { return true; }
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const p of V) {
+    if (p[0] < x0) { x0 = p[0]; }
+    if (p[0] > x1) { x1 = p[0]; }
+    if (p[1] < y0) { y0 = p[1]; }
+    if (p[1] > y1) { y1 = p[1]; }
+  }
+  x0--; x1++; y0--; y1++;
+  const W = x1 - x0 + 1, H = y1 - y0 + 1;
+  const inV = new Uint8Array(W * H), seen = new Uint8Array(W * H);
+  for (const p of V) { inV[(p[0] - x0) + ((p[1] - y0) * W)] = 1; }
+  const st = [];
+  for (let y = 0; y < H; y++) { st.push(y * W); }
+  while (st.length > 0) {
+    const i = st.pop();
+    if ( (seen[i] === 1) || (inV[i] === 1) ) { continue; }
+    seen[i] = 1;
+    const x = i % W, y = Math.floor(i / W);
+    for (let a = -1; a <= 1; a++) {
+      for (let b = -1; b <= 1; b++) {
+        const xx = x + a, yy = y + b;
+        if ( (xx >= 0) && (xx < W) && (yy >= 0) && (yy < H) ) { st.push(xx + (yy * W)); }
+      }
+    }
+  }
+  for (let i = 0; i < (W * H); i++) {
+    if ( (inV[i] !== 1) && (seen[i] !== 1) ) { return false; }
+  }
+  return true;
+}
+
+function verifyPath(V, s, t, P) {
+  const set = new Set(V.map(keyOf));
+  if ( (!P) || (P.length === 0) || (keyOf(P[0]) !== keyOf(s)) ||
+       (keyOf(P[P.length - 1]) !== keyOf(t)) || (P.length !== set.size) ) {
+    return false;
+  }
+  const got = new Set(P.map(keyOf));
+  if (got.size !== set.size) { return false; }
+  for (const k of got) {
+    if (!set.has(k)) { return false; }
+  }
+  for (let i = 0; (i + 1) < P.length; i++) {
+    const a = P[i], b = P[i + 1];
+    if ((Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1])) !== 1) { return false; }
+  }
+  return true;
+}
+
+class InputError extends Error {}
+
+// ASCII grid (lib/README.md): `.` point, `#` / space / tab not a point, `s` / `t` endpoints;
+// `;` comment lines; x = column, y = row counted from the bottom.
+//
+function pyRepr(ch) { return ( (ch === "'") ? '"\'"' : ("'" + ch + "'") ); }
+
+function parseAscii(text) {
+  let rows = text.split('\n').map((ln) => ln.replace(/\r+$/, ''));
+  rows = rows.filter((ln) => !ln.startsWith(';'));
+  while ( (rows.length > 0) && (rows[0].trim() === '') ) { rows.shift(); }
+  while ( (rows.length > 0) && (rows[rows.length - 1].trim() === '') ) { rows.pop(); }
+  if (rows.length === 0) { throw new InputError("empty grid"); }
+  const V = [], seen = new Set();
+  let s = null, t = null;
+  const h = rows.length;
+  for (let r = 0; r < h; r++) {
+    const ln = Array.from(rows[r]);
+    const y = h - 1 - r;
+    for (let x = 0; x < ln.length; x++) {
+      const ch = ln[x];
+      if ( (ch === '.') || (ch === 's') || (ch === 't') ) {
+        if (!seen.has(x + ',' + y)) {
+          seen.add(x + ',' + y);
+          V.push([x, y]);
+        }
+        if (ch === 's') {
+          if (s !== null) { throw new InputError("more than one 's'"); }
+          s = [x, y];
+        }
+        else if (ch === 't') {
+          if (t !== null) { throw new InputError("more than one 't'"); }
+          t = [x, y];
+        }
+      }
+      else if (!( (ch === '#') || (ch === ' ') || (ch === '\t') )) {
+        throw new InputError("unexpected character " + pyRepr(ch) + " at row " + (r + 1) +
+                             " column " + x);
+      }
+    }
+  }
+  return { V: V, s: s, t: t };
+}
+
+function toInt(v) {
+  if ( (typeof v === 'number') && Number.isFinite(v) ) { return Math.trunc(v); }
+  if ( (typeof v === 'string') && /^\s*[+-]?\d+\s*$/.test(v) ) { return parseInt(v, 10); }
+  if (typeof v === 'boolean') { return ( v ? 1 : 0 ); }
+  throw new InputError("bad JSON input: invalid coordinate " + JSON.stringify(v));
+}
+
+function toPt(p) {
+  if ( (!Array.isArray(p)) || (p.length < 2) ) {
+    throw new InputError("bad JSON input: a point must be [x, y]");
+  }
+  return [toInt(p[0]), toInt(p[1])];
+}
+
+function parseJson(text) {
+  let d;
+  try {
+    d = JSON.parse(text);
+  }
+  catch (ex) {
+    throw new InputError("bad JSON input: " + ex.message);
+  }
+  if ( (d === null) || (typeof d !== 'object') || (!Array.isArray(d.points)) ) {
+    throw new InputError("bad JSON input: 'points' (a list of [x, y]) is required");
+  }
+  const V = [], seen = new Set();
+  for (const p of d.points) {
+    const q = toPt(p);
+    if (!seen.has(keyOf(q))) {
+      seen.add(keyOf(q));
+      V.push(q);
+    }
+  }
+  const s = ( ((d.s !== undefined) && (d.s !== null)) ? toPt(d.s) : null );
+  const t = ( ((d.t !== undefined) && (d.t !== null)) ? toPt(d.t) : null );
+  return { V: V, s: s, t: t };
+}
+
+function parseInput(text) {
+  if (text.trimStart().startsWith('{')) { return parseJson(text); }
+  return parseAscii(text);
+}
+
+// Checks the input as the CLI does; throws InputError (CLI exit code 2).
+//
+function checkInput(V, s, t) {
+  if ( (s === null) || (t === null) ) {
+    throw new InputError("both endpoints s and t are required");
+  }
+  const set = new Set(V.map(keyOf));
+  if ( (!set.has(keyOf(s))) || (!set.has(keyOf(t))) ) {
+    throw new InputError("s and t must be points of V");
+  }
+  if (keyOf(s) === keyOf(t)) { throw new InputError("s and t must differ"); }
+  if (!isSolid(V)) {
+    throw new InputError("V is not solid (it has a hole: a missing point that cannot reach the " +
+                         "outside by king moves through missing points)");
+  }
+}
+
+// ASCII drawing at double resolution: points on even columns / rows, path edges between them.
+//
+function draw(V, s, t, P) {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const p of V) {
+    if (p[0] < x0) { x0 = p[0]; }
+    if (p[0] > x1) { x1 = p[0]; }
+    if (p[1] < y0) { y0 = p[1]; }
+    if (p[1] > y1) { y1 = p[1]; }
+  }
+  const inV = new Set(V.map(keyOf));
+  const E = new Set();
+  const ek = (a, b) => (keyOf(a) + ';' + keyOf(b));
+  const hasP = ( (P !== null) && (P !== undefined) && (P.length > 0) );
+  if (hasP) {
+    for (let i = 0; (i + 1) < P.length; i++) {
+      E.add(ek(P[i], P[i + 1]));
+      E.add(ek(P[i + 1], P[i]));
+    }
+  }
+  const glyph = { 'RL': '─', 'UD': '│', 'RD': '┌', 'LD': '┐', 'RU': '└', 'LU': '┘' };
+  const out = [];
+  for (let y = y1; y >= y0; y--) {
+    let line = '';
+    for (let x = x0; x <= x1; x++) {
+      const p = [x, y];
+      let ch;
+      if      (!inV.has(keyOf(p)))   { ch = ' '; }
+      else if (keyOf(p) === keyOf(s)) { ch = 's'; }
+      else if (keyOf(p) === keyOf(t)) { ch = 't'; }
+      else if (!hasP)                 { ch = '.'; }
+      else {
+        const k = ( (E.has(ek(p, [x + 1, y])) ? 'R' : '') + (E.has(ek(p, [x - 1, y])) ? 'L' : '') +
+                    (E.has(ek(p, [x, y + 1])) ? 'U' : '') + (E.has(ek(p, [x, y - 1])) ? 'D' : '') );
+        ch = ( (k in glyph) ? glyph[k] : '?' );
+      }
+      line += ch;
+      if (x < x1) { line += ( E.has(ek(p, [x + 1, y])) ? '─' : ' ' ); }
+    }
+    out.push(line.replace(/\s+$/, ''));
+    if (y > y0) {
+      line = '';
+      for (let x = x0; x <= x1; x++) {
+        line += ( E.has(ek([x, y], [x, y - 1])) ? '│' : ' ' );
+        if (x < x1) { line += ' '; }
+      }
+      out.push(line.replace(/\s+$/, ''));
+    }
+  }
+  return out.join('\n');
+}
+
+// ---------------------------------------------------------------------------------------------
+// Entry point (hpst_fast.py `decideHamPath`). Returns { answer, path, stats }; stats = { counts,
+// times (seconds), branch, decided_by }, keys in the order Python's dicts would have them.
+// ---------------------------------------------------------------------------------------------
+
+function solve(points, s, t, options = {}) {
+  const heuristic = ( (options.heuristic === undefined) ? true : options.heuristic );
+  const order = ( options.order || 'abs' );
+  const prune = ( (options.prune === undefined) ? true : options.prune );
+  const memo  = ( (options.memo === undefined) ? true : options.memo );
+
+  const set = new Set();
+  const V = [];
+  for (const p of points) {
+    if (!set.has(keyOf(p))) {
+      set.add(keyOf(p));
+      V.push([p[0], p[1]]);
+    }
+  }
+  if ( (!set.has(keyOf(s))) || (!set.has(keyOf(t))) || (keyOf(s) === keyOf(t)) ) {
+    throw new InputError("s and t must be distinct points of V");
+  }
+
+  const T0 = now();
+  const sv_ = new Solver(V, order, prune, memo);
+  const cx = sv_.cx, st = sv_.stats;
+  const si = cx.pid(s), ti = cx.pid(t);
+  const branch = ( sv_.isInner(si) ? (sv_.isInner(ti) ? 'twoHoleCase' : 'oneHoleCase-swap') :
+                                    (sv_.isInner(ti) ? 'oneHoleCase' : 'boundaryEndpoints') );
+  let how = null, res = null;
+
+  const finish = () => {
+    st.addTime('total', now() - T0);
+    return { answer: ( (res !== null) ? 'yes' : 'no' ), path: res,
+             stats: { counts: Object.fromEntries(st.c), times: Object.fromEntries(st.t),
+                      branch: branch, decided_by: how } };
+  };
+
+  if (prune) {
+    const t0 = now();
+    const ok = nec(cx, sv_.inU, sv_.Ul(), si, ti);
+    st.addTime('global', now() - t0);
+    if (!ok) {
+      how = 'global-reject';
+      return finish();
+    }
+  }
+  if (heuristic) {
+    const n = V.length;
+    const tb = ( (options.timeBox !== undefined) ? options.timeBox :
+                 Math.min(2.0, 0.05 + (0.002 * n)) );
+    const t0 = now();
+    const P = heuristicPath(cx, sv_.inU, sv_.Ul(), si, ti, tb, 2000 + (200 * n));
+    st.addTime('heuristic', now() - t0);
+    if (P !== null) {
+      const Pp = P.map((i) => cx.pt(i));
+      if (verifyPath(V, s, t, Pp)) {
+        how = 'heuristic';
+        res = Pp;
+        return finish();
+      }
+    }
+  }
+  how = 'algorithm';
+  const t0 = now();
+  const P = sv_.decideHamPath(si, ti);
+  st.addTime('algorithm', now() - t0);
+  res = ( (P === null) ? null : P.map((i) => cx.pt(i)) );
+  return finish();
+}
+
+return { isSolid, verifyPath, InputError, solve };
+})();
+
+const SGMCMC = (function () {
+// SPDX-License-Identifier: CC0-1.0
+//
+// sg_mcmc.js — Standalone JavaScript (Node.js) reference implementation for
+// provably ergodic MCMC sampling of Hamiltonian cycles and fixed-(s, t)
+// Hamiltonian paths on solid grid graphs, plus space-filling dilation /
+// "crinkly" metrics.
+//
+// Zero external dependencies.
+//
+"use strict";
+
+var fs = null;
+var hpst = HPST;
+
+var VERSION = "1.1.2";
+
+
+// Cardinal directions for strip moves: right (+x), left (-x), up (+y), down (-y).
+//
+var DIRS    = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+var OPP_DIR = [1, 0, 3, 2];
+
+
+// Fast deterministic PRNG (xoshiro128** seeded via splitmix32).
+//
+function makeRng(seed) {
+  var z = (seed >>> 0);
+  function nextSplitmix32() {
+    z = (z + 0x9e3779b9) >>> 0;
+    var t = z;
+    t = Math.imul(t ^ (t >>> 16), 0x85ebca6b) >>> 0;
+    t = Math.imul(t ^ (t >>> 13), 0xc2b2ae35) >>> 0;
+    return (t ^ (t >>> 16)) >>> 0;
+  }
+  var s0 = nextSplitmix32(),
+      s1 = nextSplitmix32(),
+      s2 = nextSplitmix32(),
+      s3 = nextSplitmix32();
+
+  function nextU32() {
+    var result = Math.imul(((Math.imul(s1, 5) << 7) | (Math.imul(s1, 5) >>> 25)) >>> 0, 9) >>> 0;
+    var t      = (s1 << 9) >>> 0;
+    s2 ^= s0;
+    s3 ^= s1;
+    s1 ^= s2;
+    s0 ^= s3;
+    s2 ^= t;
+    s3  = ((s3 << 11) | (s3 >>> 21)) >>> 0;
+    return result >>> 0;
+  }
+
+  return {
+    nextU32: nextU32,
+    random: function () {
+      // 53-bit uniform double in [0, 1).
+      //
+      var hi = nextU32() >>> 5;
+      var lo = nextU32() >>> 6;
+      return ((hi * 67108864.0) + lo) / 9007199254740992.0;
+    },
+    randrange: function (n) {
+      // Unbiased rejection sampling in [0, n).
+      //
+      var limit = (0x100000000 - (0x100000000 % n)) >>> 0;
+      var r     = nextU32();
+      while ( (limit !== 0) && (r >= limit) ) {
+        r = nextU32();
+      }
+      return r % n;
+    },
+  };
+}
+
+
+function ptKey(x, y) {
+  return x + "," + y;
+}
+
+
+function makeRect(w, h, x0, y0) {
+  var ox  = (x0 === undefined) ? 0 : x0;
+  var oy  = (y0 === undefined) ? 0 : y0;
+  var out = [];
+  for (var x = 0; x < w; x++) {
+    for (var y = 0; y < h; y++) {
+      out.push([ox + x, oy + y]);
+    }
+  }
+  return out;
+}
+
+
+// Check whether finite lattice subset V is a solid grid graph (no holes):
+// every missing point in the padded bounding box reaches the exterior via
+// king moves (8-connectivity) through missing points.
+//
+function isSolid(verts) {
+  if (verts.length === 0) { return true; }
+  var vSet = new Set();
+  var minx = Infinity, maxx = -Infinity,
+      miny = Infinity, maxy = -Infinity;
+  for (var i = 0; i < verts.length; i++) {
+    var x = verts[i][0] | 0,
+        y = verts[i][1] | 0;
+    vSet.add(ptKey(x, y));
+    if (x < minx) { minx = x; }
+    if (x > maxx) { maxx = x; }
+    if (y < miny) { miny = y; }
+    if (y > maxy) { maxy = y; }
+  }
+  minx -= 1;
+  maxx += 1;
+  miny -= 1;
+  maxy += 1;
+
+  var bw   = maxx - minx + 1;
+  var bh   = maxy - miny + 1;
+  var vis  = new Uint8Array(bw * bh);
+  var qx   = new Int32Array(bw * bh);
+  var qy   = new Int32Array(bw * bh);
+  var head = 0, tail = 0;
+
+  vis[0]   = 1;
+  qx[tail] = minx;
+  qy[tail] = miny;
+  tail++;
+
+  while (head < tail) {
+    var cx = qx[head],
+        cy = qy[head];
+    head++;
+    for (var dx = -1; dx <= 1; dx++) {
+      for (var dy = -1; dy <= 1; dy++) {
+        if ( (dx === 0) && (dy === 0) ) { continue; }
+        var nx = cx + dx,
+            ny = cy + dy;
+        if ( (nx < minx) || (nx > maxx) || (ny < miny) || (ny > maxy) ) { continue; }
+        var idx = (ny - miny) * bw + (nx - minx);
+        if ( (vis[idx] === 0) && (!vSet.has(ptKey(nx, ny))) ) {
+          vis[idx] = 1;
+          qx[tail] = nx;
+          qy[tail] = ny;
+          tail++;
+        }
+      }
+    }
+  }
+  return (tail + vSet.size) === (bw * bh);
+}
+
+
+function SolidGridInstance(verts, options) {
+  var opts       = options || {};
+  var mode       = opts.mode || "cycle";
+  var s          = opts.s || null;
+  var t          = opts.t || null;
+  var checkSolid = (opts.checkSolid === undefined) ? true : opts.checkSolid;
+
+  // Deduplicate and sort lexicographically by (x, y).
+  //
+  var vMap = new Map();
+  for (var i = 0; i < verts.length; i++) {
+    var px = verts[i][0] | 0,
+        py = verts[i][1] | 0;
+    vMap.set(ptKey(px, py), [px, py]);
+  }
+  var uniq = Array.from(vMap.values());
+  if ( checkSolid && (!isSolid(uniq)) ) {
+    throw new Error("Vertex set V is not a solid grid graph (contains a hole).");
+  }
+  uniq.sort(function (a, b) {
+    return (a[0] !== b[0]) ? (a[0] - b[0]) : (a[1] - b[1]);
+  });
+
+  this.verts = uniq;
+  this.n     = uniq.length;
+  this.vIdx  = new Map();
+  for (i = 0; i < this.n; i++) {
+    this.vIdx.set(ptKey(uniq[i][0], uniq[i][1]), i);
+  }
+  this.mode = mode;
+  this.s    = s ? [s[0] | 0, s[1] | 0] : null;
+  this.t    = t ? [t[0] | 0, t[1] | 0] : null;
+
+  this.targetDeg = new Int32Array(this.n);
+  if (mode === "cycle") {
+    for (i = 0; i < this.n; i++) { this.targetDeg[i] = 2; }
+    this.sIdx = -1;
+    this.tIdx = -1;
+  }
+  else if (mode === "path") {
+    if ( (!this.s) || (!this.t) || ((this.s[0] === this.t[0]) && (this.s[1] === this.t[1])) ) {
+      throw new Error("Path mode requires distinct endpoints s, t in V.");
+    }
+    var si = this.vIdx.get(ptKey(this.s[0], this.s[1]));
+    var ti = this.vIdx.get(ptKey(this.t[0], this.t[1]));
+    if ( (si === undefined) || (ti === undefined) ) {
+      throw new Error("Endpoints s and t must lie in V.");
+    }
+    this.sIdx = si;
+    this.tIdx = ti;
+    for (i = 0; i < this.n; i++) {
+      this.targetDeg[i] = ( (i === si) || (i === ti) ) ? 1 : 2;
+    }
+  }
+  else {
+    throw new Error("mode must be 'cycle' or 'path'.");
+  }
+
+  // Build undirected unit grid edges (u < v).
+  //
+  this.edges   = [];
+  this.edgeIdx = new Map();
+  for (var u = 0; u < this.n; u++) {
+    var ux = this.verts[u][0],
+        uy = this.verts[u][1];
+    var cand = [[ux + 1, uy], [ux, uy + 1]];
+    for (var k = 0; k < 2; k++) {
+      var v = this.vIdx.get(ptKey(cand[k][0], cand[k][1]));
+      if (v !== undefined) {
+        var eIdx = this.edges.length;
+        this.edges.push([u, v]);
+        this.edgeIdx.set(u + ":" + v, eIdx);
+        this.edgeIdx.set(v + ":" + u, eIdx);
+      }
+    }
+  }
+  this.m = this.edges.length;
+
+  // Build unit cells indexed by lower-left corner (x, y).
+  // Sides stored as [bot, top, lft, rgt] edge indices.
+  //
+  this.cellCoords = [];
+  this.cellIdx    = new Map();
+  this.cells      = [];
+  for (i = 0; i < this.n; i++) {
+    var cx  = this.verts[i][0],
+        cy  = this.verts[i][1];
+    var v10 = this.vIdx.get(ptKey(cx + 1, cy));
+    var v01 = this.vIdx.get(ptKey(cx, cy + 1));
+    var v11 = this.vIdx.get(ptKey(cx + 1, cy + 1));
+    if ( (v10 !== undefined) && (v01 !== undefined) && (v11 !== undefined) ) {
+      var cIdx = this.cells.length;
+      this.cellCoords.push([cx, cy]);
+      this.cellIdx.set(ptKey(cx, cy), cIdx);
+      var eb = this.edgeIdx.get(i + ":" + v10);
+      var et = this.edgeIdx.get(v01 + ":" + v11);
+      var el = this.edgeIdx.get(i + ":" + v01);
+      var er = this.edgeIdx.get(v10 + ":" + v11);
+      this.cells.push([eb, et, el, er]);
+    }
+  }
+  this.numCells = this.cells.length;
+
+  // Neighbor cell index table: cellNb[c][dirIdx] = neighbor index or -1.
+  //
+  this.cellNb = [];
+  for (i = 0; i < this.numCells; i++) {
+    var ccx = this.cellCoords[i][0],
+        ccy = this.cellCoords[i][1];
+    var row = [-1, -1, -1, -1];
+    for (var d = 0; d < 4; d++) {
+      var nb = this.cellIdx.get(ptKey(ccx + DIRS[d][0], ccy + DIRS[d][1]));
+      if (nb !== undefined) { row[d] = nb; }
+    }
+    this.cellNb.push(row);
+  }
+
+  // For each cardinal direction: [back, front, lat1, lat2] side indices.
+  //
+  this.dirSides = [
+    [2, 3, 0, 1],
+    [3, 2, 0, 1],
+    [0, 1, 2, 3],
+    [1, 0, 2, 3],
+  ];
+}
+
+
+// Find an initial d-factor via Edmonds-Karp max-flow on the grid bipartition.
+//
+SolidGridInstance.prototype.findInitialFactor = function () {
+  var n     = this.n;
+  var black = [];
+  var white = [];
+  var needB = 0, needW = 0;
+  for (var i = 0; i < n; i++) {
+    var par = ((this.verts[i][0] + this.verts[i][1]) & 1);
+    if (par === 0) {
+      black.push(i);
+      needB += this.targetDeg[i];
+    }
+    else {
+      white.push(i);
+      needW += this.targetDeg[i];
+    }
+  }
+  if (needB !== needW) { return null; }
+
+  var src  = n;
+  var snk  = n + 1;
+  var N    = n + 2;
+  var head = new Int32Array(N).fill(-1);
+  var to   = [];
+  var cap  = [];
+  var nxt  = [];
+
+  function addArc(u, v, c) {
+    to.push(v); cap.push(c); nxt.push(head[u]); head[u] = to.length - 1;
+    to.push(u); cap.push(0); nxt.push(head[v]); head[v] = to.length - 1;
+  }
+
+  // Track grid edges (b -> w) by arc index so we can read back active edges.
+  //
+  var bwArcs = [];
+  for (var bi = 0; bi < black.length; bi++) {
+    var b  = black[bi];
+    addArc(src, b, this.targetDeg[b]);
+    var bx = this.verts[b][0],
+        by = this.verts[b][1];
+    for (var d = 0; d < 4; d++) {
+      var w = this.vIdx.get(ptKey(bx + DIRS[d][0], by + DIRS[d][1]));
+      if (w !== undefined) {
+        var arcIdx = to.length;
+        addArc(b, w, 1);
+        bwArcs.push([arcIdx, this.edgeIdx.get(b + ":" + w)]);
+      }
+    }
+  }
+  for (var wi = 0; wi < white.length; wi++) {
+    var wv = white[wi];
+    addArc(wv, snk, this.targetDeg[wv]);
+  }
+
+  var flow  = 0;
+  var parV  = new Int32Array(N);
+  var parE  = new Int32Array(N);
+  var queue = new Int32Array(N);
+
+  while (true) {
+    parV.fill(-1);
+    parV[src] = src;
+    var qh = 0, qt = 0;
+    queue[qt++] = src;
+    while ( (qh < qt) && (parV[snk] === -1) ) {
+      var u = queue[qh++];
+      for (var ei = head[u]; ei !== -1; ei = nxt[ei]) {
+        var v = to[ei];
+        if ( (parV[v] === -1) && (cap[ei] > 0) ) {
+          parV[v] = u;
+          parE[v] = ei;
+          queue[qt++] = v;
+        }
+      }
+    }
+    if (parV[snk] === -1) { break; }
+    var cur = snk;
+    while (cur !== src) {
+      var ae = parE[cur];
+      cap[ae]     -= 1;
+      cap[ae ^ 1] += 1;
+      cur          = parV[cur];
+    }
+    flow += 1;
+  }
+  if (flow !== needB) { return null; }
+
+  var inF = new Uint8Array(this.m);
+  for (i = 0; i < bwArcs.length; i++) {
+    // Forward arc has cap 0 iff flow 1 passed along (b -> w).
+    //
+    if (cap[bwArcs[i][0]] === 0) {
+      inF[bwArcs[i][1]] = 1;
+    }
+  }
+  return inF;
+};
+
+
+SolidGridInstance.prototype.countComponents = function (inF) {
+  var n   = this.n;
+  var adj = new Array(n);
+  for (var i = 0; i < n; i++) { adj[i] = []; }
+  for (i = 0; i < this.m; i++) {
+    if (inF[i]) {
+      var u = this.edges[i][0],
+          v = this.edges[i][1];
+      adj[u].push(v);
+      adj[v].push(u);
+    }
+  }
+  var vis  = new Uint8Array(n);
+  var st   = new Int32Array(n);
+  var comp = 0;
+  for (i = 0; i < n; i++) {
+    if (!vis[i]) {
+      comp += 1;
+      vis[i] = 1;
+      var top = 0;
+      st[top++] = i;
+      while (top > 0) {
+        var x  = st[--top];
+        var ns = adj[x];
+        for (var k = 0; k < ns.length; k++) {
+          var y = ns[k];
+          if (!vis[y]) {
+            vis[y]    = 1;
+            st[top++] = y;
+          }
+        }
+      }
+    }
+  }
+  return comp;
+};
+
+
+SolidGridInstance.prototype.isValidFactor = function (inF) {
+  var deg = new Int32Array(this.n);
+  for (var i = 0; i < this.m; i++) {
+    if (inF[i]) {
+      deg[this.edges[i][0]]++;
+      deg[this.edges[i][1]]++;
+    }
+  }
+  for (i = 0; i < this.n; i++) {
+    if (deg[i] !== this.targetDeg[i]) { return false; }
+  }
+  return true;
+};
+
+
+SolidGridInstance.prototype.orderToFactor = function (order) {
+  if ( (!Array.isArray(order)) || (order.length !== this.n) ) { return null; }
+  var inF = new Uint8Array(this.m);
+  for (var i = 0; i < this.n - 1; i++) {
+    var u = this.vIdx.get(ptKey(order[i][0] | 0, order[i][1] | 0));
+    var v = this.vIdx.get(ptKey(order[i + 1][0] | 0, order[i + 1][1] | 0));
+    if ( (u === undefined) || (v === undefined) ) { return null; }
+    var eIdx = this.edgeIdx.get(u + ":" + v);
+    if (eIdx === undefined) { return null; }
+    inF[eIdx] = 1;
+  }
+  if (this.mode === "cycle") {
+    var u0 = this.vIdx.get(ptKey(order[this.n - 1][0] | 0, order[this.n - 1][1] | 0));
+    var v0 = this.vIdx.get(ptKey(order[0][0] | 0, order[0][1] | 0));
+    if ( (u0 === undefined) || (v0 === undefined) ) { return null; }
+    var eClose = this.edgeIdx.get(u0 + ":" + v0);
+    if (eClose === undefined) { return null; }
+    inF[eClose] = 1;
+  }
+  return this.isValidFactor(inF) ? inF : null;
+};
+
+
+// Exact deterministic polynomial-time solver for an initial Hamiltonian
+// path or cycle on solid grid graph V using hpst.solve.
+//
+SolidGridInstance.prototype.findInitialHamiltonian = function () {
+  if (this.mode === "path") {
+    if (this.n < 2) { return null; }
+    var res = hpst.solve(this.verts, this.s, this.t);
+    if ( (res.answer !== "yes") || (!res.path) ) { return null; }
+    return this.orderToFactor(res.path);
+  }
+  else {
+    if ( (this.n < 4) || ((this.n % 2) !== 0) ) { return null; }
+    var vmin = this.verts[0];
+    var u1   = [vmin[0] + 1, vmin[1]];
+    var u2   = [vmin[0], vmin[1] + 1];
+    if ( (!this.vIdx.has(ptKey(u1[0], u1[1]))) || (!this.vIdx.has(ptKey(u2[0], u2[1]))) ) {
+      return null;
+    }
+    var Vp  = this.verts.slice(1);
+    var res = hpst.solve(Vp, u1, u2);
+    if ( (res.answer !== "yes") || (!res.path) ) { return null; }
+    return this.orderToFactor([vmin].concat(res.path));
+  }
+};
+
+
+SolidGridInstance.prototype.extractComponents = function (inF) {
+  var n   = this.n;
+  var adj = new Array(n);
+  for (var i = 0; i < n; i++) { adj[i] = []; }
+  for (i = 0; i < this.m; i++) {
+    if (inF[i]) {
+      var u = this.edges[i][0],
+          v = this.edges[i][1];
+      adj[u].push(v);
+      adj[v].push(u);
+    }
+  }
+  var vis   = new Uint8Array(n);
+  var comps = [];
+
+  if (this.mode === "path") {
+    var order      = [[this.verts[this.sIdx][0], this.verts[this.sIdx][1]]];
+    vis[this.sIdx] = 1;
+    var prev       = -1;
+    var curr       = this.sIdx;
+    while (true) {
+      var nxt = -1;
+      var ns  = adj[curr];
+      for (var k = 0; k < ns.length; k++) {
+        if (ns[k] !== prev) { nxt = ns[k]; break; }
+      }
+      if (nxt === -1) { break; }
+      vis[nxt] = 1;
+      order.push([this.verts[nxt][0], this.verts[nxt][1]]);
+      prev = curr;
+      curr = nxt;
+    }
+    comps.push({ kind: "path", order: order });
+  }
+
+  for (var start = 0; start < n; start++) {
+    if (vis[start]) { continue; }
+    vis[start] = 1;
+    var cOrd   = [[this.verts[start][0], this.verts[start][1]]];
+    if (adj[start].length === 2) {
+      var first = (adj[start][0] < adj[start][1]) ? adj[start][0] : adj[start][1];
+      var p     = start;
+      var c     = first;
+      while (c !== start) {
+        vis[c] = 1;
+        cOrd.push([this.verts[c][0], this.verts[c][1]]);
+        var cand = -1;
+        var cns  = adj[c];
+        for (var j = 0; j < cns.length; j++) {
+          if (cns[j] !== p) { cand = cns[j]; break; }
+        }
+        if (cand === -1) { break; }
+        p = c;
+        c = cand;
+      }
+    }
+    comps.push({ kind: "cycle", order: cOrd });
+  }
+  return comps;
+};
+
+
+SolidGridInstance.prototype.extractVertexOrder = function (inF) {
+  var n   = this.n;
+  var adj = new Array(n);
+  for (var i = 0; i < n; i++) { adj[i] = []; }
+  for (i = 0; i < this.m; i++) {
+    if (inF[i]) {
+      var u = this.edges[i][0],
+          v = this.edges[i][1];
+      adj[u].push(v);
+      adj[v].push(u);
+    }
+  }
+
+  var order = [];
+  if (this.mode === "path") {
+    var curr = this.sIdx,
+        prev = -1;
+    order.push([this.verts[curr][0], this.verts[curr][1]]);
+    while (true) {
+      var nxt = -1;
+      var ns  = adj[curr];
+      for (var k = 0; k < ns.length; k++) {
+        if (ns[k] !== prev) { nxt = ns[k]; break; }
+      }
+      if (nxt === -1) { break; }
+      order.push([this.verts[nxt][0], this.verts[nxt][1]]);
+      prev = curr;
+      curr = nxt;
+      if (order.length > n) { return null; }
+    }
+    if ( (order.length !== n) || (curr !== this.tIdx) ) { return null; }
+    return order;
+  }
+  else {
+    var start = 0;
+    if (adj[start].length !== 2) { return null; }
+    var first = (adj[start][0] < adj[start][1]) ? adj[start][0] : adj[start][1];
+    order.push([this.verts[start][0], this.verts[start][1]]);
+    var p = start,
+        c = first;
+    while (c !== start) {
+      order.push([this.verts[c][0], this.verts[c][1]]);
+      if (order.length > n) { return null; }
+      var cand = -1;
+      var cns  = adj[c];
+      for (var j = 0; j < cns.length; j++) {
+        if (cns[j] !== p) { cand = cns[j]; break; }
+      }
+      if (cand === -1) { return null; }
+      p = c;
+      c = cand;
+    }
+    if (order.length !== n) { return null; }
+    return order;
+  }
+};
+
+
+function FactorState(inst, inF) {
+  this.inst = inst;
+  this.inF  = new Uint8Array(inF);
+  this.nbr0 = new Int32Array(inst.n).fill(-1);
+  this.nbr1 = new Int32Array(inst.n).fill(-1);
+  for (var i = 0; i < inst.m; i++) {
+    if (this.inF[i]) {
+      var u = inst.edges[i][0],
+          v = inst.edges[i][1];
+      this._addAdj(u, v);
+      this._addAdj(v, u);
+    }
+  }
+  this.ncomp = inst.countComponents(this.inF);
+}
+
+
+FactorState.prototype._addAdj = function (u, v) {
+  if (this.nbr0[u] === -1) { this.nbr0[u] = v; }
+  else                     { this.nbr1[u] = v; }
+};
+
+
+FactorState.prototype._remAdj = function (u, v) {
+  if (this.nbr0[u] === v) {
+    this.nbr0[u] = this.nbr1[u];
+    this.nbr1[u] = -1;
+  }
+  else if (this.nbr1[u] === v) {
+    this.nbr1[u] = -1;
+  }
+};
+
+
+FactorState.prototype.isAlt = function (cIdx) {
+  var c = this.inst.cells[cIdx];
+  var b = this.inF[c[0]],
+      t = this.inF[c[1]],
+      l = this.inF[c[2]],
+      r = this.inF[c[3]];
+  return (b === t) && (l === r) && (b !== l);
+};
+
+
+FactorState.prototype.deltaNcompCellFlip = function (cIdx) {
+  var c     = this.inst.cells[cIdx];
+  var edges = this.inst.edges;
+  var u1, v1, u2, v2;
+  if (this.inF[c[0]]) {
+    u1 = edges[c[0]][0]; v1 = edges[c[0]][1];
+    u2 = edges[c[1]][0]; v2 = edges[c[1]][1];
+  }
+  else {
+    u1 = edges[c[2]][0]; v1 = edges[c[2]][1];
+    u2 = edges[c[3]][0]; v2 = edges[c[3]][1];
+  }
+
+  var nbr0 = this.nbr0,
+      nbr1 = this.nbr1;
+  var prev = v1,
+      curr = u1;
+  while (true) {
+    var a   = nbr0[curr],
+        b   = nbr1[curr];
+    var nxt = (a !== prev) ? a : b;
+    if (nxt === -1) {
+      var prev2 = u1,
+          curr2 = v1;
+      while (true) {
+        var a2   = nbr0[curr2],
+            b2   = nbr1[curr2];
+        var nxt2 = (a2 !== prev2) ? a2 : b2;
+        if (nxt2 === -1) { return -1; }
+        if (nxt2 === v2) { return 1; }
+        if (nxt2 === u2) { return 0; }
+        prev2 = curr2;
+        curr2 = nxt2;
+      }
+    }
+    if (nxt === v1) { return -1; }
+    if (nxt === u2) { return 1; }
+    if (nxt === v2) { return 0; }
+    prev = curr;
+    curr = nxt;
+  }
+};
+
+
+FactorState.prototype.applyCellFlip = function (cIdx, delta) {
+  var d     = (delta === undefined) ? this.deltaNcompCellFlip(cIdx) : delta;
+  var c     = this.inst.cells[cIdx];
+  var edges = this.inst.edges;
+  var rem0, rem1, add0, add1;
+  if (this.inF[c[0]]) {
+    rem0 = c[0]; rem1 = c[1];
+    add0 = c[2]; add1 = c[3];
+  }
+  else {
+    rem0 = c[2]; rem1 = c[3];
+    add0 = c[0]; add1 = c[1];
+  }
+  // Remove dark sides first so fixed 2-slot adjacency (nbr0, nbr1) never overflows.
+  //
+  var rems = [rem0, rem1];
+  for (var i = 0; i < 2; i++) {
+    var er = rems[i];
+    this.inF[er] = 0;
+    this._remAdj(edges[er][0], edges[er][1]);
+    this._remAdj(edges[er][1], edges[er][0]);
+  }
+  var adds = [add0, add1];
+  for (var j = 0; j < 2; j++) {
+    var ea = adds[j];
+    this.inF[ea] = 1;
+    this._addAdj(edges[ea][0], edges[ea][1]);
+    this._addAdj(edges[ea][1], edges[ea][0]);
+  }
+  this.ncomp += d;
+};
+
+
+FactorState.prototype.checkStrip = function (startC, dirIdx, length) {
+  if (length < 2) { return null; }
+  var ds    = this.inst.dirSides[dirIdx];
+  var bS    = ds[0], fS = ds[1], l1S = ds[2], l2S = ds[3];
+  var cells = this.inst.cells;
+  var inF   = this.inF;
+
+  var s0 = cells[startC];
+  var b0 = inF[s0[bS]];
+  if ( (inF[s0[fS]] !== b0) || (inF[s0[l1S]] === b0) || (inF[s0[l2S]] === b0) ) {
+    return null;
+  }
+
+  var strip = [startC];
+  var curr  = startC;
+  var pk    = b0;
+  for (var k = 1; k < length; k++) {
+    var nxt = this.inst.cellNb[curr][dirIdx];
+    if (nxt === -1) { return null; }
+    pk = 1 - pk;
+    var sn = cells[nxt];
+    if ( (inF[sn[fS]] !== pk) || (inF[sn[l1S]] === pk) || (inF[sn[l2S]] === pk) ) {
+      return null;
+    }
+    strip.push(nxt);
+    curr = nxt;
+  }
+  return strip;
+};
+
+
+FactorState.prototype.applyStripAndDelta = function (strip) {
+  var oldNc = this.ncomp;
+  for (var i = 0; i < strip.length; i++) {
+    this.applyCellFlip(strip[i]);
+  }
+  return this.ncomp - oldNc;
+};
+
+
+function makeGeometricLadder(betaMax, numReplicas) {
+  if (numReplicas <= 1) { return [betaMax]; }
+  if (numReplicas === 2) { return [0.0, betaMax]; }
+  var ladder = [0.0];
+  for (var k = 1; k < numReplicas; k++) {
+    var t = k / (numReplicas - 1);
+    ladder.push(betaMax * Math.pow(t, 1.35));
+  }
+  return ladder;
+}
+
+
+function SolidGridMCMC(inst, options) {
+  var opts                 = options || {};
+  this.inst                = inst;
+  this.rng                 = makeRng((opts.seed === undefined) ? 0 : opts.seed);
+  this.maxStripLen         = (opts.maxStripLen === undefined) ? 4 : opts.maxStripLen;
+  this.stripProb           = (this.maxStripLen >= 2) ? ((opts.stripProb === undefined) ? 0.30 : opts.stripProb) : 0.0;
+  this.swapEvery           = (opts.swapEvery === undefined) ? 5 : opts.swapEvery;
+  this.initMode            = opts.initMode || "deterministic";
+  this.allowNonHamiltonian = !!opts.allowNonHamiltonian;
+  this.hasHamiltonian      = null;
+  this.initSource          = "custom";
+
+  if (opts.betaLadder) {
+    this.betas = opts.betaLadder.slice();
+  }
+  else {
+    var bmax = (opts.betaMax === undefined)
+      ? Math.max(1.0, Math.log(Math.max(inst.n, 4)) - 0.8)
+      : opts.betaMax;
+    var mrep = (opts.numReplicas === undefined)
+      ? Math.max(2, Math.min(8, Math.round(bmax * 1.5) + 1))
+      : opts.numReplicas;
+    this.betas = makeGeometricLadder(bmax, mrep);
+  }
+  this.numReplicas = this.betas.length;
+
+  var F0;
+  if (opts.initFactor) {
+    F0                  = new Uint8Array(opts.initFactor);
+    this.initSource     = "custom";
+    this.hasHamiltonian = (inst.countComponents(F0) === 1) ? true : null;
+  }
+  else if (this.initMode === "deterministic") {
+    F0 = inst.findInitialHamiltonian();
+    if (F0) {
+      this.hasHamiltonian = true;
+      this.initSource     = "deterministic";
+    }
+    else {
+      this.hasHamiltonian = false;
+      if (!this.allowNonHamiltonian) {
+        var kind = (inst.mode === "cycle") ? "Hamiltonian cycle" : "fixed-(s, t) Hamiltonian path";
+        throw new Error("No " + kind + " exists for this solid grid instance.");
+      }
+      F0 = inst.findInitialFactor();
+      if (!F0) {
+        throw new Error("No d-factor exists for this solid grid instance.");
+      }
+      this.initSource = "factor_fallback";
+    }
+  }
+  else if (this.initMode === "factor") {
+    F0 = inst.findInitialFactor();
+    if (!F0) {
+      throw new Error("No d-factor exists for this solid grid instance.");
+    }
+    this.hasHamiltonian = (inst.countComponents(F0) === 1) ? true : null;
+    this.initSource     = "factor";
+  }
+  else {
+    throw new Error("initMode must be 'deterministic' or 'factor'.");
+  }
+
+  this.replicas = [];
+  for (var r = 0; r < this.numReplicas; r++) {
+    this.replicas.push(new FactorState(inst, F0));
+  }
+  this.initialNcomp   = this.replicas[0].ncomp;
+  this.steps          = 0;
+  this.cellProposals  = 0;
+  this.cellAccepts    = 0;
+  this.stripProposals = 0;
+  this.stripValid     = 0;
+  this.stripAccepts   = 0;
+  this.swapProposals  = 0;
+  this.swapAccepts    = 0;
+}
+
+
+SolidGridMCMC.prototype._stepReplica = function (rIdx) {
+  var st     = this.replicas[rIdx];
+  var beta   = this.betas[rIdx];
+  var ncells = this.inst.numCells;
+  if (ncells === 0) { return; }
+
+  if ( (this.stripProb > 0.0) && (this.rng.random() < this.stripProb) ) {
+    this.stripProposals++;
+    var cIdx   = this.rng.randrange(ncells);
+    var dirIdx = this.rng.randrange(4);
+    var length = 2 + this.rng.randrange(this.maxStripLen - 1);
+    var strip  = st.checkStrip(cIdx, dirIdx, length);
+    if (!strip) { return; }
+    this.stripValid++;
+    var delta = st.applyStripAndDelta(strip);
+    if ( (delta <= 0) || (this.rng.random() < Math.exp(-beta * delta)) ) {
+      this.stripAccepts++;
+    }
+    else {
+      var rev = strip.slice().reverse();
+      st.applyStripAndDelta(rev);
+    }
+  }
+  else {
+    this.cellProposals++;
+    var c = this.rng.randrange(ncells);
+    if (!st.isAlt(c)) { return; }
+    var d = st.deltaNcompCellFlip(c);
+    if ( (d <= 0) || (this.rng.random() < Math.exp(-beta * d)) ) {
+      st.applyCellFlip(c, d);
+      this.cellAccepts++;
+    }
+  }
+};
+
+
+SolidGridMCMC.prototype._attemptSwap = function () {
+  if (this.numReplicas < 2) { return; }
+  var i = this.rng.randrange(this.numReplicas - 1);
+  this.swapProposals++;
+  var bLo    = this.betas[i],
+      bHi    = this.betas[i + 1];
+  var ncLo   = this.replicas[i].ncomp,
+      ncHi   = this.replicas[i + 1].ncomp;
+  var logAcc = (bHi - bLo) * (ncHi - ncLo);
+  if ( (logAcc >= 0.0) || (this.rng.random() < Math.exp(logAcc)) ) {
+    var tmp              = this.replicas[i];
+    this.replicas[i]     = this.replicas[i + 1];
+    this.replicas[i + 1] = tmp;
+    this.swapAccepts++;
+  }
+};
+
+
+SolidGridMCMC.prototype.step = function () {
+  for (var r = 0; r < this.numReplicas; r++) {
+    this._stepReplica(r);
+  }
+  this.steps++;
+  if ( (this.numReplicas >= 2) && (this.swapEvery > 0) && ((this.steps % this.swapEvery) === 0) ) {
+    this._attemptSwap();
+  }
+};
+
+
+SolidGridMCMC.prototype.run = function (nSteps) {
+  for (var i = 0; i < nSteps; i++) { this.step(); }
+};
+
+
+SolidGridMCMC.prototype.coldest = function () {
+  return this.replicas[this.numReplicas - 1];
+};
+
+
+SolidGridMCMC.prototype.sampleFactors = function (nSamples, options) {
+  var opts   = options || {};
+  var burnIn = (opts.burnIn === undefined) ? 2000 : opts.burnIn;
+  var stride = (opts.stride === undefined) ? 50 : opts.stride;
+  var limit  = (opts.maxCheckpoints === undefined) ? (nSamples * 50) : opts.maxCheckpoints;
+  var reqHam = (opts.requireHamiltonian === undefined)
+    ? (!(this.allowNonHamiltonian && (this.hasHamiltonian !== true)))
+    : !!opts.requireHamiltonian;
+
+  this.run(burnIn);
+  var out    = [];
+  var checks = 0;
+  while ( (out.length < nSamples) && (checks < limit) ) {
+    checks++;
+    if ( (!reqHam) || (this.coldest().ncomp === 1) ) {
+      out.push(new Uint8Array(this.coldest().inF));
+    }
+    if (out.length < nSamples) {
+      this.run(stride);
+    }
+  }
+  return out;
+};
+
+
+SolidGridMCMC.prototype.sampleHamiltonianFactors = function (nSamples, options) {
+  return this.sampleFactors(nSamples, options);
+};
+
+
+SolidGridMCMC.prototype.stats = function () {
+  return {
+    steps:               this.steps,
+    numReplicas:         this.numReplicas,
+    betas:               this.betas.slice(),
+    initMode:            this.initMode,
+    initSource:          this.initSource,
+    hasHamiltonian:      this.hasHamiltonian,
+    initialNcomp:        this.initialNcomp,
+    allowNonHamiltonian: this.allowNonHamiltonian,
+    cellProposals:       this.cellProposals,
+    cellAccepts:         this.cellAccepts,
+    stripProposals:      this.stripProposals,
+    stripValid:          this.stripValid,
+    stripAccepts:        this.stripAccepts,
+    swapProposals:       this.swapProposals,
+    swapAccepts:         this.swapAccepts,
+    swapRate:            this.swapProposals ? (this.swapAccepts / this.swapProposals) : 0.0,
+  };
+};
+
+
+function verifyCurve(inst, order) {
+  if ( (!Array.isArray(order)) || (order.length !== inst.n) ) {
+    return { ok: false, reason: "length mismatch" };
+  }
+  var seen = new Set();
+  for (var i = 0; i < order.length; i++) {
+    var x = order[i][0] | 0,
+        y = order[i][1] | 0;
+    var k = ptKey(x, y);
+    if (!inst.vIdx.has(k)) { return { ok: false, reason: "vertex not in V" }; }
+    if (seen.has(k)) { return { ok: false, reason: "duplicate vertex" }; }
+    seen.add(k);
+    if (i > 0) {
+      var d = Math.abs(x - order[i - 1][0]) + Math.abs(y - order[i - 1][1]);
+      if (d !== 1) { return { ok: false, reason: "non-unit step" }; }
+    }
+  }
+  if (inst.mode === "path") {
+    if ( (order[0][0] !== inst.s[0]) || (order[0][1] !== inst.s[1]) ||
+         (order[order.length - 1][0] !== inst.t[0]) || (order[order.length - 1][1] !== inst.t[1]) ) {
+      return { ok: false, reason: "endpoint mismatch" };
+    }
+  }
+  else {
+    var dc = Math.abs(order[0][0] - order[order.length - 1][0]) +
+             Math.abs(order[0][1] - order[order.length - 1][1]);
+    if (dc !== 1) { return { ok: false, reason: "cycle does not close" }; }
+  }
+  return { ok: true, reason: "ok" };
+}
+
+
+// Compute space-filling / "crinkly" metrics matching ArbitraryEndpointGilbert2D
+// and stgilbert-aesthetics/metrics.js.
+//
+function analyzeCurve(order, options) {
+  var opts            = options || {};
+  var isCycle         = !!opts.isCycle;
+  var computeDilation = (opts.computeDilation === undefined) ? true : opts.computeDilation;
+  var maxGap          = (opts.maxGap === undefined) ? 0 : opts.maxGap;
+  var n               = order.length;
+
+  if (n === 0) {
+    return {
+      n: 0, bbox_w: 0, bbox_h: 0, aspect: 1.0,
+      turns: 0, turn_density: 0.0,
+      max_run: 0, mean_run: 0.0, pct_run5: 0.0, pct_run7: 0.0,
+      dil_global: 0.0, dil_local: 0.0, dil_norm: 0.0,
+    };
+  }
+
+  var xs   = new Int32Array(n);
+  var ys   = new Int32Array(n);
+  var minx = Infinity, maxx = -Infinity,
+      miny = Infinity, maxy = -Infinity;
+  for (var i = 0; i < n; i++) {
+    var x = order[i][0] | 0,
+        y = order[i][1] | 0;
+    xs[i] = x;
+    ys[i] = y;
+    if (x < minx) { minx = x; }
+    if (x > maxx) { maxx = x; }
+    if (y < miny) { miny = y; }
+    if (y > maxy) { maxy = y; }
+  }
+  var bboxW  = maxx - minx + 1;
+  var bboxH  = maxy - miny + 1;
+  var u      = (bboxW < bboxH) ? bboxW : bboxH;
+  var aspect = ((bboxW > bboxH) ? bboxW : bboxH) / u;
+
+  if (n < 2) {
+    return {
+      n: n, bbox_w: bboxW, bbox_h: bboxH, aspect: aspect,
+      turns: 0, turn_density: 0.0,
+      max_run: n, mean_run: n, pct_run5: 0.0, pct_run7: 0.0,
+      dil_global: 0.0, dil_local: 0.0, dil_norm: 0.0,
+    };
+  }
+
+  var runs        = [];
+  var turns       = 0;
+  var turnDensity = 0.0;
+  var curMoves, prevDx, prevDy;
+
+  if (!isCycle) {
+    curMoves = 1;
+    prevDx   = xs[1] - xs[0];
+    prevDy   = ys[1] - ys[0];
+    for (i = 2; i < n; i++) {
+      var dx = xs[i] - xs[i - 1],
+          dy = ys[i] - ys[i - 1];
+      if ( (dx === prevDx) && (dy === prevDy) ) {
+        curMoves++;
+      }
+      else {
+        runs.push(curMoves + 1);
+        turns++;
+        curMoves = 1;
+        prevDx   = dx;
+        prevDy   = dy;
+      }
+    }
+    runs.push(curMoves + 1);
+    turnDensity = (n > 2) ? (turns / (n - 2)) : 0.0;
+  }
+  else {
+    var dxs = new Int32Array(n);
+    var dys = new Int32Array(n);
+    for (i = 0; i < n; i++) {
+      var ni = (i + 1 === n) ? 0 : (i + 1);
+      dxs[i] = xs[ni] - xs[i];
+      dys[i] = ys[ni] - ys[i];
+    }
+    var startM = 0;
+    for (i = 0; i < n; i++) {
+      var pi = (i === 0) ? (n - 1) : (i - 1);
+      if ( (dxs[i] !== dxs[pi]) || (dys[i] !== dys[pi]) ) {
+        startM = i;
+        break;
+      }
+    }
+    curMoves = 1;
+    prevDx   = dxs[startM];
+    prevDy   = dys[startM];
+    for (var k = 1; k < n; k++) {
+      var idx = (startM + k) % n;
+      if ( (dxs[idx] === prevDx) && (dys[idx] === prevDy) ) {
+        curMoves++;
+      }
+      else {
+        runs.push(curMoves + 1);
+        turns++;
+        curMoves = 1;
+        prevDx   = dxs[idx];
+        prevDy   = dys[idx];
+      }
+    }
+    runs.push(curMoves + 1);
+    if ( (dxs[startM] !== prevDx) || (dys[startM] !== prevDy) ) {
+      turns++;
+    }
+    turnDensity = turns / n;
+  }
+
+  var maxRun   = 0;
+  var sumCells = 0;
+  var sumMoves = 0;
+  var mv5Plus  = 0;
+  var mv7Plus  = 0;
+  for (i = 0; i < runs.length; i++) {
+    var r = runs[i];
+    if (r > maxRun) { maxRun = r; }
+    sumCells += r;
+    var mv = r - 1;
+    sumMoves += mv;
+    if (r >= 5) { mv5Plus += mv; }
+    if (r >= 7) { mv7Plus += mv; }
+  }
+  var meanRun = sumCells / runs.length;
+  var pctRun5 = sumMoves ? ((100.0 * mv5Plus) / sumMoves) : 0.0;
+  var pctRun7 = sumMoves ? ((100.0 * mv7Plus) / sumMoves) : 0.0;
+
+  var dilGlobal = 0.0;
+  var dilLocal  = 0.0;
+  var localCap  = u * u;
+  if (computeDilation) {
+    for (i = 0; i < n; i++) {
+      var xi   = xs[i],
+          yi   = ys[i];
+      var jEnd = ( (!isCycle) && (maxGap > 0) ) ? Math.min(n, i + maxGap + 1) : n;
+      for (var j = i + 1; j < jEnd; j++) {
+        var diff    = j - i;
+        var stepGap = isCycle ? ((diff < (n - diff)) ? diff : (n - diff)) : diff;
+        if ( (maxGap > 0) && (stepGap > maxGap) ) { continue; }
+        var ddx    = xs[j] - xi,
+            ddy    = ys[j] - yi;
+        var segLen = stepGap + 1;
+        var ratio  = ((ddx * ddx) + (ddy * ddy)) / segLen;
+        if (ratio > dilGlobal) { dilGlobal = ratio; }
+        if ( (segLen <= localCap) && (ratio > dilLocal) ) { dilLocal = ratio; }
+      }
+    }
+  }
+
+  return {
+    n:            n,
+    bbox_w:       bboxW,
+    bbox_h:       bboxH,
+    aspect:       aspect,
+    turns:        turns,
+    turn_density: turnDensity,
+    max_run:      maxRun,
+    mean_run:     meanRun,
+    pct_run5:     pctRun5,
+    pct_run7:     pctRun7,
+    dil_global:   dilGlobal,
+    dil_local:    dilLocal,
+    dil_norm:     dilGlobal / (1.0 + aspect),
+  };
+}
+
+
+function loadJsonInstance(filePath, options) {
+  var opts = options || {};
+  var raw  = (filePath === "-") ? fs.readFileSync(0, "utf8") : fs.readFileSync(filePath, "utf8");
+  var data = JSON.parse(raw);
+  var s    = (opts.s !== undefined) ? opts.s : (data.s || null);
+  var t    = (opts.t !== undefined) ? opts.t : (data.t || null);
+  var mode = opts.mode || data.mode || ( (s && t) ? "path" : "cycle" );
+  return new SolidGridInstance(data.V, { mode: mode, s: s, t: t, checkSolid: true });
+}
+
+
+function sampleHamiltonianCurves(verts, options) {
+  var opts           = options || {};
+  var mode           = opts.mode || "cycle";
+  var inst           = new SolidGridInstance(verts, { mode: mode, s: opts.s, t: opts.t, checkSolid: true });
+  var sampler        = new SolidGridMCMC(inst, opts);
+  var nSamples       = (opts.nSamples === undefined) ? 1 : opts.nSamples;
+  var factors        = sampler.sampleHamiltonianFactors(nSamples, opts);
+  var computeMetrics = (opts.computeMetrics === undefined) ? true : opts.computeMetrics;
+  var isCycle        = (mode === "cycle");
+  var samples        = [];
+  for (var i = 0; i < factors.length; i++) {
+    var comps = inst.extractComponents(factors[i]);
+    var nc    = comps.length;
+    var item;
+    if (nc === 1) {
+      var order = comps[0].order;
+      item = { hamiltonian: true, ncomp: 1, order: order };
+      if (computeMetrics) {
+        item.metrics = analyzeCurve(order, { isCycle: isCycle });
+      }
+    }
+    else {
+      item = { hamiltonian: false, ncomp: nc, components: comps };
+    }
+    samples.push(item);
+  }
+  return { samples: samples, stats: sampler.stats() };
+}
+
+
+return {
+  VERSION:                 VERSION,
+  DIRS:                    DIRS,
+  OPP_DIR:                 OPP_DIR,
+  makeRng:                 makeRng,
+  makeRect:                makeRect,
+  isSolid:                 isSolid,
+  loadJsonInstance:        loadJsonInstance,
+  SolidGridInstance:       SolidGridInstance,
+  FactorState:             FactorState,
+  makeGeometricLadder:     makeGeometricLadder,
+  SolidGridMCMC:           SolidGridMCMC,
+  verifyCurve:             verifyCurve,
+  analyzeCurve:            analyzeCurve,
+  sampleHamiltonianCurves: sampleHamiltonianCurves,
+};
+
+
+})();
+
+
+const MAX_VERTS = 10000;
+const HERO_PATH = "/home/z/git/github/zzyzek/SolidGridGraphHamPath/paper/figures/hero.json";
+const HERO_PRESET = {"V":[[-8,-8],[-8,-7],[-8,-6],[-7,-8],[-7,-7],[-7,-6],[-6,-8],[-6,-7],[-6,-6],[-5,-8],[-5,-7],[-5,-6],[-5,8],[-5,9],[-5,10],[-4,-8],[-4,-7],[-4,-6],[-4,8],[-4,9],[-4,10],[-3,-8],[-3,-7],[-3,-6],[-3,8],[-3,9],[-3,10],[-2,-8],[-2,-7],[-2,-6],[-2,3],[-2,4],[-2,5],[-2,8],[-2,9],[-2,10],[-1,-8],[-1,-7],[-1,-6],[-1,-5],[-1,-4],[-1,-3],[-1,-2],[-1,-1],[-1,0],[-1,1],[-1,2],[-1,3],[-1,4],[-1,5],[-1,6],[-1,8],[-1,9],[-1,10],[0,-8],[0,-7],[0,-6],[0,-5],[0,-4],[0,-3],[0,-2],[0,-1],[0,0],[0,1],[0,2],[0,3],[0,4],[0,5],[0,6],[0,7],[0,8],[0,9],[0,10],[1,-8],[1,-7],[1,-6],[1,-5],[1,-4],[1,-3],[1,-2],[1,-1],[1,0],[1,1],[1,2],[1,3],[1,4],[1,5],[1,6],[1,7],[1,8],[1,9],[1,10],[2,-8],[2,-7],[2,-6],[2,-5],[2,-4],[2,-3],[2,-2],[2,-1],[2,0],[2,1],[2,2],[2,3],[2,4],[2,5],[2,6],[2,7],[2,8],[2,9],[2,10],[3,-5],[3,-4],[3,-3],[3,-2],[3,-1],[3,0],[3,1],[3,2],[3,3],[3,4],[3,5],[3,6],[3,7],[3,8],[3,9],[3,10],[4,-5],[4,-4],[4,-3],[4,-2],[4,0],[4,1],[4,2],[4,3],[4,4],[4,5],[4,6],[4,7],[4,8],[5,-5],[5,-4],[5,-3],[5,-2],[5,0],[5,1],[5,2],[5,3],[5,4],[5,5],[5,6],[5,7],[5,8],[6,-5],[6,-4],[6,-3],[6,-2],[6,0],[6,1],[6,2],[6,3],[6,4],[6,5],[6,6],[6,7],[6,8],[7,-5],[7,-4],[7,-3],[7,-2],[7,1],[7,2],[7,3],[7,4],[7,5],[7,6],[8,-5],[8,-4],[8,-3],[8,-2],[8,2],[8,3],[8,4],[8,5],[8,6],[9,-5],[9,-4],[9,-3],[9,-2],[10,-5],[10,-4],[10,-3],[10,-2],[11,-5],[11,-4],[11,-3],[11,-2]],"s":[2,8],"t":[-3,-7]};
+
+const GENMOD = (function () {
+// SPDX-License-Identifier: CC0-1.0
+//
+// gen_solid.js — Standalone random solid grid graph generator (module + CLI).
+//
+// Single source of truth shared between the CLI (`node ref/tools/gen_solid.js`)
+// and the interactive browser demo (`demo/index.html`). Because both execute
+// this exact code with the exact same deterministic PRNG (`SGMCMC.makeRng`),
+// a given (--shape, --target-n, --mode, --endpoints, --seed) always produces
+// the exact same solid grid graph and endpoints in both the UI and the CLI.
+//
+"use strict";
+
+var fs = null;
+var path = null;
+
+
+
+var VERSION   = "1.1.2";
+var MAX_VERTS = 10000;
+
+var PLUS27_PRESET = {
+  V: [
+    [0,0],[0,1],[0,2],[1,0],[1,1],[1,2],
+    [2,-1],[2,0],[2,1],[2,2],[2,3],
+    [3,-1],[3,0],[3,1],[3,2],[3,3],
+    [4,-1],[4,0],[4,1],[4,2],[4,3],
+    [5,0],[5,1],[5,2],[6,0],[6,1],[6,2]
+  ],
+  s: [5, 0],
+  t: [2, 1]
+};
+
+var BRIDGE_PRESET = (function () {
+  var V = [];
+  for (var x = 0; x < 4; x++) {
+    for (var y = 0; y < 4; y++) {
+      V.push([x, y]);
+      V.push([4 + x, 3 + y]);
+    }
+  }
+  return { V: V, s: [0, 0], t: [3, 0] };
+})();
+
+var SolidGen = (function () {
+  var kOf = function (x, y) { return x + "," + y; };
+  var parseK = function (k) {
+    var c = k.indexOf(",");
+    return [parseInt(k.slice(0, c), 10), parseInt(k.slice(c + 1), 10)];
+  };
+  var colOf = function (x, y) { return ((x + y) & 1); };
+  var N4    = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+  function fillHoles(pts) {
+    if (!pts.length) { return []; }
+    var minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity;
+    for (var i = 0; i < pts.length; i++) {
+      var x = pts[i][0], y = pts[i][1];
+      if (x < minx) { minx = x; } if (x > maxx) { maxx = x; }
+      if (y < miny) { miny = y; } if (y > maxy) { maxy = y; }
+    }
+    minx--; maxx++; miny--; maxy++;
+    var bw   = maxx - minx + 1;
+    var bh   = maxy - miny + 1;
+    var area = bw * bh;
+    var occ  = new Uint8Array(area);
+    for (i = 0; i < pts.length; i++) {
+      occ[(pts[i][1] - miny) * bw + (pts[i][0] - minx)] = 1;
+    }
+    var vis = new Uint8Array(area);
+    var qx  = new Int32Array(area);
+    var qy  = new Int32Array(area);
+    var h   = 0, t = 0;
+    vis[0] = 1; qx[t] = minx; qy[t] = miny; t++;
+    while (h < t) {
+      var cx = qx[h], cy = qy[h]; h++;
+      for (var dx = -1; dx <= 1; dx++) {
+        for (var dy = -1; dy <= 1; dy++) {
+          if ( (!dx) && (!dy) ) { continue; }
+          var nx = cx + dx, ny = cy + dy;
+          if ( (nx < minx) || (nx > maxx) || (ny < miny) || (ny > maxy) ) { continue; }
+          var idx = (ny - miny) * bw + (nx - minx);
+          if ( (!vis[idx]) && (!occ[idx]) ) {
+            vis[idx] = 1; qx[t] = nx; qy[t] = ny; t++;
+          }
+        }
+      }
+    }
+    var out = [];
+    for (var gx = minx + 1; gx < maxx; gx++) {
+      for (var gy = miny + 1; gy < maxy; gy++) {
+        var idx2 = (gy - miny) * bw + (gx - minx);
+        if (occ[idx2] || (!vis[idx2])) { out.push([gx, gy]); }
+      }
+    }
+    return out;
+  }
+
+  function connected(set) {
+    if (set.size === 0) { return true; }
+    var first = set.values().next().value;
+    var seen  = new Set([first]);
+    var st    = [first];
+    while (st.length) {
+      var p = parseK(st.pop());
+      for (var d = 0; d < 4; d++) {
+        var nk = kOf(p[0] + N4[d][0], p[1] + N4[d][1]);
+        if (set.has(nk) && (!seen.has(nk))) { seen.add(nk); st.push(nk); }
+      }
+    }
+    return seen.size === set.size;
+  }
+
+  function cellsIn(set) {
+    var cs = [];
+    set.forEach(function (k) {
+      var p = parseK(k);
+      var x = p[0], y = p[1];
+      if (set.has(kOf(x + 1, y)) && set.has(kOf(x, y + 1)) && set.has(kOf(x + 1, y + 1))) {
+        cs.push([x, y]);
+      }
+    });
+    return cs;
+  }
+
+  function open2(set) {
+    var keep = new Set();
+    var cs   = cellsIn(set);
+    for (var i = 0; i < cs.length; i++) {
+      var x = cs[i][0], y = cs[i][1];
+      keep.add(kOf(x, y));     keep.add(kOf(x + 1, y));
+      keep.add(kOf(x, y + 1)); keep.add(kOf(x + 1, y + 1));
+    }
+    return keep;
+  }
+
+  function ptInAnyCell(set, x, y) {
+    var h = function (dx, dy) { return set.has(kOf(x + dx, y + dy)); };
+    if (h(1, 0)  && h(0, 1)  && h(1, 1))   { return true; }
+    if (h(-1, 0) && h(0, 1)  && h(-1, 1))  { return true; }
+    if (h(1, 0)  && h(0, -1) && h(1, -1))  { return true; }
+    if (h(-1, 0) && h(0, -1) && h(-1, -1)) { return true; }
+    return false;
+  }
+
+  function convexCorner(set, x, y) {
+    var nb0 = null, nb1 = null, cnt = 0;
+    for (var d = 0; d < 4; d++) {
+      var nx = x + N4[d][0], ny = y + N4[d][1];
+      if (set.has(kOf(nx, ny))) {
+        if      (cnt === 0) { nb0 = [nx, ny]; }
+        else if (cnt === 1) { nb1 = [nx, ny]; }
+        cnt++;
+        if (cnt > 2) { return false; }
+      }
+    }
+    if (cnt !== 2) { return false; }
+    if ( (nb0[0] === nb1[0]) || (nb0[1] === nb1[1]) ) { return false; }
+    return set.has(kOf(nb0[0] + nb1[0] - x, nb0[1] + nb1[1] - y));
+  }
+
+  function balance(set, rng, wantEven) {
+    var S   = new Set(set);
+    var blk = 0;
+    S.forEach(function (k) {
+      var p = parseK(k);
+      if (colOf(p[0], p[1]) === 0) { blk++; }
+    });
+    var limit = Math.min(200, Math.max(40, Math.abs(2 * blk - S.size) + 20));
+    for (var iter = 0; iter < limit; iter++) {
+      var wht  = S.size - blk;
+      var diff = Math.abs(blk - wht);
+      if (wantEven ? (diff === 0) : (diff <= 1)) { return S; }
+      var maj  = (blk > wht) ? 0 : 1;
+      var cand = [];
+      S.forEach(function (k) {
+        var p = parseK(k);
+        if ( (colOf(p[0], p[1]) === maj) && convexCorner(S, p[0], p[1]) ) {
+          cand.push([k, p[0], p[1]]);
+        }
+      });
+      for (var i = cand.length - 1; i > 0; i--) {
+        var j   = rng.randrange(i + 1);
+        var tmp = cand[i]; cand[i] = cand[j]; cand[j] = tmp;
+      }
+      var done = false;
+      for (var ci = 0; ci < cand.length; ci++) {
+        var k = cand[ci][0], x = cand[ci][1], y = cand[ci][2];
+        S.delete(k);
+        var localOk = true;
+        for (var dx = -1; (dx <= 1) && localOk; dx++) {
+          for (var dy = -1; (dy <= 1) && localOk; dy++) {
+            if ( (!dx) && (!dy) ) { continue; }
+            if (S.has(kOf(x + dx, y + dy)) && (!ptInAnyCell(S, x + dx, y + dy))) {
+              localOk = false;
+            }
+          }
+        }
+        if (localOk) {
+          if (maj === 0) { blk--; }
+          done = true;
+          break;
+        }
+        S.add(k);
+      }
+      if (!done) { return null; }
+    }
+    return null;
+  }
+
+  function makeBox(w, h, x0, y0) {
+    var out = [];
+    for (var x = 0; x < w; x++) {
+      for (var y = 0; y < h; y++) { out.push([x0 + x, y0 + y]); }
+    }
+    return out;
+  }
+
+  function template(rng, m, wmin) {
+    m = Math.max(2 * wmin + 1, m);
+    var kinds = ["rect", "rect", "L", "T", "plus", "U", "stair", "disc"];
+    var k     = kinds[rng.randrange(kinds.length)];
+    var aMax  = Math.max(wmin, Math.min(Math.max(4, Math.floor(m / 3)), Math.floor((m - 1) / 2)));
+    var a     = wmin + rng.randrange(aMax - wmin + 1);
+    var ri    = function (lo, hi) { return lo + rng.randrange(Math.max(1, hi - lo + 1)); };
+    if (k === "rect") {
+      return makeBox(ri(Math.max(3, wmin), m), ri(Math.max(3, wmin), m), 0, 0);
+    }
+    if (k === "L") {
+      var wL = ri(a + 2, m), hL = ri(a + 2, m);
+      return makeBox(wL, a, 0, 0).concat(makeBox(a, hL, 0, 0));
+    }
+    if (k === "T") {
+      var wT = ri(a + 2, m), hT = ri(a + 2, m), cT = Math.floor((wT - a) / 2);
+      return makeBox(wT, a, 0, hT - a).concat(makeBox(a, hT, cT, 0));
+    }
+    if (k === "plus") {
+      var mm = ri(a + 2, m), cP = Math.floor((mm - a) / 2);
+      return makeBox(mm, a, 0, cP).concat(makeBox(a, mm, cP, 0));
+    }
+    if (k === "U") {
+      var wU = ri(2 * a + 1, Math.max(2 * a + 1, m)), hU = ri(a + 2, m);
+      return makeBox(wU, a, 0, 0).concat(makeBox(a, hU, 0, 0), makeBox(a, hU, wU - a, 0));
+    }
+    if (k === "stair") {
+      var cnt = ri(2, Math.max(2, Math.min(8, Math.floor(m / a))));
+      var out = [];
+      for (var i = 0; i < cnt; i++) {
+        out = out.concat(makeBox(a + 1, a + 1, i * (a - 1), i * (a - 1)));
+      }
+      return out;
+    }
+    var r    = ri(2, Math.max(2, Math.min(10, Math.floor(m / 2))));
+    var disc = [];
+    for (var x = -r; x <= r; x++) {
+      for (var y = -r; y <= r; y++) {
+        if ((x * x + y * y) <= (r * r + r)) { disc.push([x, y]); }
+      }
+    }
+    return disc;
+  }
+
+  function orient(pts, rng) {
+    var rot  = rng.randrange(4);
+    var refl = rng.random() < 0.5;
+    var out  = [];
+    var mx   = Infinity, my = Infinity;
+    for (var i = 0; i < pts.length; i++) {
+      var x = pts[i][0], y = pts[i][1];
+      if (refl) { x = -x; }
+      for (var r = 0; r < rot; r++) { var nx = -y; y = x; x = nx; }
+      if (x < mx) { mx = x; } if (y < my) { my = y; }
+      out.push([x, y]);
+    }
+    var seen = new Set();
+    var uniq = [];
+    for (i = 0; i < out.length; i++) {
+      var ux = out[i][0] - mx, uy = out[i][1] - my, kk = kOf(ux, uy);
+      if (!seen.has(kk)) { seen.add(kk); uniq.push([ux, uy]); }
+    }
+    return uniq;
+  }
+
+  function place(S, piece, rng, maxVerts) {
+    if (S.size === 0) {
+      var initS = new Set();
+      for (var j = 0; j < piece.length; j++) { initS.add(kOf(piece[j][0], piece[j][1])); }
+      return initS;
+    }
+    var cs   = cellsIn(S);
+    var pSet = new Set();
+    for (var p = 0; p < piece.length; p++) { pSet.add(kOf(piece[p][0], piece[p][1])); }
+    var cp   = cellsIn(pSet);
+    if ( (!cs.length) || (!cp.length) ) { return S; }
+    for (var t = 0; t < 40; t++) {
+      var a  = cs[rng.randrange(cs.length)];
+      var b  = cp[rng.randrange(cp.length)];
+      var dx = a[0] - b[0], dy = a[1] - b[1];
+      var added = 0;
+      for (var i = 0; i < piece.length; i++) {
+        if (!S.has(kOf(piece[i][0] + dx, piece[i][1] + dy))) { added++; }
+      }
+      if ( (added > 0) && ((maxVerts <= 0) || ((S.size + added) <= maxVerts)) ) {
+        var U = new Set(S);
+        for (i = 0; i < piece.length; i++) { U.add(kOf(piece[i][0] + dx, piece[i][1] + dy)); }
+        return U;
+      }
+    }
+    return S;
+  }
+
+  function normalizePts(pts) {
+    var mx = Infinity, my = Infinity;
+    for (var i = 0; i < pts.length; i++) {
+      if (pts[i][0] < mx) { mx = pts[i][0]; }
+      if (pts[i][1] < my) { my = pts[i][1]; }
+    }
+    var out = new Array(pts.length);
+    for (i = 0; i < pts.length; i++) {
+      out[i] = [pts[i][0] - mx, pts[i][1] - my];
+    }
+    return out;
+  }
+
+  function genStamp(targetN, seed, wmin, wantEven, options) {
+    var opts       = options || {};
+    var maxVerts   = (opts.maxVerts === undefined) ? MAX_VERTS : opts.maxVerts;
+    var verifyHam  = (opts.verify === undefined) ? true : !!opts.verify;
+    targetN        = Math.max(12, (maxVerts > 0) ? Math.min(maxVerts, targetN) : targetN);
+    var rng        = SGMCMC.makeRng(seed);
+    var m          = Math.max(2 * wmin + 2, Math.min(55, Math.round(0.95 * Math.sqrt(targetN)) + 2));
+    var maxTries   = (targetN <= 250) ? 80 : 12;
+    var bestPts    = null;
+    for (var tr = 0; tr < maxTries; tr++) {
+      var S      = new Set();
+      var stamps = 0;
+      while ( (S.size < targetN) && (stamps < 120) ) {
+        stamps++;
+        var S2 = place(S, orient(template(rng, m, wmin), rng), rng, maxVerts);
+        if (S2.size === S.size) { break; }
+        S = S2;
+      }
+      var pts = fillHoles(Array.from(open2(S)).map(parseK));
+      if ( ((maxVerts > 0) && (pts.length > maxVerts)) || (pts.length < 6) ) { continue; }
+      S = new Set(pts.map(function (p) { return kOf(p[0], p[1]); }));
+      if (!connected(S)) { continue; }
+      var bal = balance(S, rng, wantEven);
+      if (!bal) { continue; }
+      pts = fillHoles(Array.from(bal).map(parseK));
+      if ( ((maxVerts > 0) && (pts.length > maxVerts)) || (pts.length < 4) ) { continue; }
+      var fSet = new Set(pts.map(function (p) { return kOf(p[0], p[1]); }));
+      if ( (open2(fSet).size === fSet.size) && connected(fSet) ) {
+        var norm = normalizePts(pts);
+        if (!bestPts) { bestPts = norm; }
+        if (verifyHam && wantEven && (norm.length <= 220)) {
+          try {
+            var tInst = new SGMCMC.SolidGridInstance(norm, { mode: "cycle", checkSolid: false });
+            if (tInst.findInitialHamiltonian()) { return norm; }
+          } catch (e) {}
+        }
+        else if (verifyHam && (!wantEven) && (norm.length <= 220)) {
+          if (pickEndpoints(norm, "any", seed * 13 + tr, true)) { return norm; }
+        }
+        else if (verifyHam && wantEven) {
+          // For larger cycles, quickly require a valid 2-factor before accepting.
+          try {
+            var fInst = new SGMCMC.SolidGridInstance(norm, { mode: "cycle", checkSolid: false });
+            if (fInst.findInitialFactor()) { return norm; }
+          } catch (e) {}
+        }
+        else {
+          return norm;
+        }
+      }
+    }
+    if (bestPts) { return bestPts; }
+    var w = Math.max(4, Math.floor(Math.sqrt(targetN)));
+    var h = Math.max(4, Math.floor(targetN / w));
+    if (wantEven && ((w * h) & 1)) { h = Math.max(4, h - 1); }
+    return SGMCMC.makeRect(w, h);
+  }
+
+  function genGrow(targetN, seed, bias, wantEven, options) {
+    var opts      = options || {};
+    var maxVerts  = (opts.maxVerts === undefined) ? MAX_VERTS : opts.maxVerts;
+    var verifyHam = (opts.verify === undefined) ? true : !!opts.verify;
+    targetN       = Math.max(12, (maxVerts > 0) ? Math.min(maxVerts, targetN) : targetN);
+    var rng       = SGMCMC.makeRng(seed);
+    var maxTries  = (targetN <= 250) ? 50 : 8;
+    var bestPts   = null;
+
+    for (var tr = 0; tr < maxTries; tr++) {
+      var C    = new Set();
+      var P    = new Set();
+      var fArr = [];
+      var fPos = new Map();
+
+      function addFront(k) {
+        if (C.has(k) || fPos.has(k)) { return; }
+        fPos.set(k, fArr.length);
+        fArr.push(k);
+      }
+      function remFront(k) {
+        var idx = fPos.get(k);
+        if (idx === undefined) { return; }
+        var last = fArr.pop();
+        fPos.delete(k);
+        if (idx < fArr.length) {
+          fArr[idx] = last;
+          fPos.set(last, idx);
+        }
+      }
+      function addCell(cx, cy) {
+        var ck = kOf(cx, cy);
+        C.add(ck);
+        remFront(ck);
+        P.add(kOf(cx, cy));     P.add(kOf(cx + 1, cy));
+        P.add(kOf(cx, cy + 1)); P.add(kOf(cx + 1, cy + 1));
+        for (var d = 0; d < 4; d++) { addFront(kOf(cx + N4[d][0], cy + N4[d][1])); }
+      }
+
+      addCell(0, 0);
+      while ( (P.size < targetN) && (fArr.length > 0) ) {
+        var pickK;
+        if (bias === "blob") {
+          pickK = fArr[rng.randrange(fArr.length)];
+        }
+        else {
+          var kSamp = Math.min(fArr.length, 24);
+          var tot   = 0;
+          var cands = [];
+          var ws    = [];
+          for (var s = 0; s < kSamp; s++) {
+            var fk  = (kSamp === fArr.length) ? fArr[s] : fArr[rng.randrange(fArr.length)];
+            var fp  = parseK(fk);
+            var deg = 0;
+            for (var d = 0; d < 4; d++) {
+              if (C.has(kOf(fp[0] + N4[d][0], fp[1] + N4[d][1]))) { deg++; }
+            }
+            var w = (bias === "thin") ? Math.pow(4.0, 1 - deg) : Math.pow(4.0, deg - 1);
+            cands.push(fk);
+            ws.push(w);
+            tot += w;
+          }
+          var r = rng.random() * tot;
+          pickK = cands[cands.length - 1];
+          for (var i = 0; i < cands.length; i++) {
+            r -= ws[i];
+            if (r <= 0) { pickK = cands[i]; break; }
+          }
+        }
+        var pp = parseK(pickK);
+        addCell(pp[0], pp[1]);
+      }
+
+      var pts = fillHoles(Array.from(P).map(parseK));
+      if ( ((maxVerts > 0) && (pts.length > maxVerts)) || (pts.length < 6) ) { continue; }
+      var S = new Set(pts.map(function (p) { return kOf(p[0], p[1]); }));
+      if (!connected(S)) { continue; }
+      var b = balance(S, rng, wantEven);
+      if ( (!b) || (b.size < 4) ) { continue; }
+      pts = fillHoles(Array.from(b).map(parseK));
+      if ( ((maxVerts > 0) && (pts.length > maxVerts)) || (pts.length < 4) ) { continue; }
+      var fSet = new Set(pts.map(function (p) { return kOf(p[0], p[1]); }));
+      if ( (!connected(fSet)) || (open2(fSet).size !== fSet.size) ) { continue; }
+      var norm = normalizePts(pts);
+      if (!bestPts) { bestPts = norm; }
+      if (verifyHam && wantEven && (norm.length <= 220)) {
+        try {
+          var tInst = new SGMCMC.SolidGridInstance(norm, { mode: "cycle", checkSolid: false });
+          if (tInst.findInitialHamiltonian()) { return norm; }
+        } catch (e) {}
+      }
+      else if (verifyHam && (!wantEven) && (norm.length <= 220)) {
+        if (pickEndpoints(norm, "any", seed * 19 + tr, true)) { return norm; }
+      }
+      else if (verifyHam && wantEven) {
+        try {
+          var fInst = new SGMCMC.SolidGridInstance(norm, { mode: "cycle", checkSolid: false });
+          if (fInst.findInitialFactor()) { return norm; }
+        } catch (e) {}
+      }
+      else {
+        return norm;
+      }
+    }
+    return bestPts || genStamp(targetN, seed + 101, 2, wantEven, opts);
+  }
+
+  function isInnerPt(vSet, p) {
+    for (var dx = -1; dx <= 1; dx++) {
+      for (var dy = -1; dy <= 1; dy++) {
+        if (!vSet.has(kOf(p[0] + dx, p[1] + dy))) { return false; }
+      }
+    }
+    return true;
+  }
+
+  function pickEndpoints(verts, endMode, seed, requireSolvable) {
+    var rng  = SGMCMC.makeRng(seed);
+    var vSet = new Set();
+    var blk  = 0;
+    for (var i = 0; i < verts.length; i++) {
+      vSet.add(kOf(verts[i][0], verts[i][1]));
+      if (colOf(verts[i][0], verts[i][1]) === 0) { blk++; }
+    }
+    var wht = verts.length - blk;
+
+    function parityOk(a, b) {
+      var ca = colOf(a[0], a[1]), cb = colOf(b[0], b[1]);
+      if (blk === wht)     { return ca !== cb; }
+      if (blk === wht + 1) { return (ca === 0) && (cb === 0); }
+      if (wht === blk + 1) { return (ca === 1) && (cb === 1); }
+      return true;
+    }
+
+    var inners = [];
+    var bounds = [];
+    for (i = 0; i < verts.length; i++) {
+      if (isInnerPt(vSet, verts[i])) { inners.push(verts[i]); }
+      else                           { bounds.push(verts[i]); }
+    }
+
+    function tryPick(poolA, poolB, attempts) {
+      if ( (!poolA.length) || (!poolB.length) ) { return null; }
+      for (var k = 0; k < attempts; k++) {
+        var a = poolA[rng.randrange(poolA.length)];
+        var b = poolB[rng.randrange(poolB.length)];
+        if ( (a[0] === b[0]) && (a[1] === b[1]) ) { continue; }
+        if (!parityOk(a, b)) { continue; }
+        if (verts.length <= 220) {
+          try {
+            var res = HPST.solve(verts, a, b);
+            if (res.answer === "yes") { return [a, b]; }
+          } catch (e) {}
+        }
+        else {
+          return [a, b];
+        }
+      }
+      if (requireSolvable) { return null; }
+      for (k = 0; k < attempts; k++) {
+        var a2 = poolA[rng.randrange(poolA.length)];
+        var b2 = poolB[rng.randrange(poolB.length)];
+        if ( (a2[0] === b2[0]) && (a2[1] === b2[1]) ) { continue; }
+        if (parityOk(a2, b2)) { return [a2, b2]; }
+      }
+      return null;
+    }
+
+    var pair = null;
+    if      (endMode === "inner2")   { pair = tryPick(inners, inners, 60); }
+    else if (endMode === "inner1")   { pair = tryPick(bounds, inners, 60); }
+    else if (endMode === "boundary") { pair = tryPick(bounds, bounds, 60); }
+    if (!pair) { pair = tryPick(verts, verts, requireSolvable ? 30 : 100); }
+    if ( (!pair) && (!requireSolvable) && (verts.length >= 2) ) {
+      pair = [verts[0], verts[verts.length - 1]];
+    }
+    return pair;
+  }
+
+  return {
+    fillHoles:     fillHoles,
+    genStamp:      genStamp,
+    genGrow:       genGrow,
+    pickEndpoints: pickEndpoints,
+    isInnerPt:     isInnerPt,
+    PLUS27_PRESET: PLUS27_PRESET,
+    BRIDGE_PRESET: BRIDGE_PRESET,
+  };
+})();
+
+return {
+  VERSION:       VERSION,
+  SolidGen:      SolidGen,
+  PLUS27_PRESET: PLUS27_PRESET,
+  BRIDGE_PRESET: BRIDGE_PRESET,
+};
+
+})();
+const SolidGen = GENMOD.SolidGen;
+const PLUS27_PRESET = GENMOD.PLUS27_PRESET;
+const BRIDGE_PRESET = GENMOD.BRIDGE_PRESET;
+
+
+// -----------------------------------------------------------------------------
+// Demo Application State & Step-Through Controller
+// -----------------------------------------------------------------------------
+(function () {
+  const PALETTE = ["#2563eb", "#dc2626", "#16a34a", "#9333ea", "#d97706", "#0891b2", "#db2777"];
+  const DIR_NAMES = ["right (+x)", "left (-x)", "up (+y)", "down (-y)"];
+  const SPEED_MODES = [
+    { label: "1 iter / sec (slow step)",     mode: "iter",   ms: 1000, batch: 1   },
+    { label: "4 iter / sec (step)",          mode: "iter",   ms: 250,  batch: 1   },
+    { label: "4 accepted moves / sec",       mode: "accept", ms: 250,  batch: 1   },
+    { label: "15 iter / sec (animated)",     mode: "iter",   ms: 66,   batch: 1   },
+    { label: "5 iter / frame",               mode: "batch",  ms: 30,   batch: 5   },
+    { label: "50 iter / frame",              mode: "batch",  ms: 20,   batch: 50  },
+    { label: "300 iter / frame (fast)",      mode: "batch",  ms: 16,   batch: 300 },
+  ];
+
+  let curVerts     = SGMCMC.makeRect(8, 8);
+  let curS         = [0, 0];
+  let curT         = [7, 0];
+  let curMode      = "path";
+  let curTool      = "s";
+  let cliLang      = "c";
+  let isCustomEdit = false;
+  let inst         = null;
+  let sampler      = null;
+  let viewSlot     = 0;
+  let lastMove     = null;
+  let lastSwap     = null;
+  let coldHits     = 0;
+  let coldChecks   = 0;
+  let traceNc      = [];
+  let playTimer    = null;
+  let isPlaying    = false;
+  let lastMetricsT = 0;
+  let rateWinTime  = 0;
+  let rateWinSteps = 0;
+  let renderGeom   = null;
+  let userZoom     = 1.0; // <= 1.0 zooms out further; > 1.0 zooms in; auto-clamped if graph spills over!
+
+  const $ = (id) => document.getElementById(id);
+  const canvas = $("main-canvas");
+  const ctx    = canvas.getContext("2d");
+
+  function setBanner(kind, text) {
+    const b = $("status-banner");
+    b.className = "banner" + (kind ? (" " + kind) : "");
+    b.textContent = text;
+  }
+
+  function addLog(cls, msg) {
+    const box = $("log-box");
+    const div = document.createElement("div");
+    div.className = "log-entry " + cls;
+    div.textContent = msg;
+    box.insertBefore(div, box.firstChild);
+    while (box.children.length > 40) box.removeChild(box.lastChild);
+  }
+
+  function autoBetaForN(n) {
+    const b = Math.max(1.0, Math.log(Math.max(n, 4)) - 0.8);
+    return Math.round(b * 100) / 100;
+  }
+
+  // Strict vertex-cap clamping directly on text inputs.
+  //
+  function clampRectInputs(changedField) {
+    let w = parseInt($("inp-w").value, 10);
+    let h = parseInt($("inp-h").value, 10);
+    if (isNaN(w) || w < 2) w = 2;
+    if (isNaN(h) || h < 2) h = 2;
+    if (w > 500) w = 500;
+    if (h > 500) h = 500;
+    if (w * h > MAX_VERTS) {
+      if (changedField === "w") {
+        h = Math.max(2, Math.floor(MAX_VERTS / w));
+        if (w * h > MAX_VERTS) w = Math.floor(MAX_VERTS / h);
+      }
+      else {
+        w = Math.max(2, Math.floor(MAX_VERTS / h));
+        if (w * h > MAX_VERTS) h = Math.floor(MAX_VERTS / w);
+      }
+    }
+    $("inp-w").value = w;
+    $("inp-h").value = h;
+    return [w, h];
+  }
+
+  function clampTargetNInput() {
+    let n = parseInt($("inp-target-n").value, 10);
+    if (isNaN(n) || n < 12) n = 12;
+    if (n > MAX_VERTS) n = MAX_VERTS;
+    $("inp-target-n").value = n;
+    return n;
+  }
+
+  function updateCliCommand() {
+    const preset     = $("sel-preset").value;
+    const mode       = $("sel-mode").value;
+    const initMode   = $("sel-init").value;
+    const allowNonH  = $("chk-allow-nonham").checked;
+    const replicas   = Math.max(1, Math.min(10, parseInt($("inp-replicas").value, 10) || 5));
+    const betaMax    = Math.max(0, parseFloat($("inp-beta").value) || 0);
+    const stripProb  = Math.max(0, Math.min(0.95, parseFloat($("inp-strip-p").value) || 0));
+    const maxStrip   = Math.max(1, Math.min(8, parseInt($("inp-strip-l").value, 10) || 4));
+    const swapEvery  = Math.max(0, parseInt($("inp-swap-s").value, 10) || 0);
+    const seed       = parseInt($("inp-seed").value, 10) || 0;
+    const stride     = Math.max(1, parseInt($("inp-stride").value, 10) || 100);
+    const nSamples   = Math.max(1, parseInt($("inp-cli-samples").value, 10) || 5);
+    const burnIn     = Math.max(0, parseInt($("inp-cli-burn").value, 10) || 2000);
+
+    let bin = "./ref/c/sg_mcmc";
+    if (cliLang === "js")     bin = "node ref/js/sg_mcmc.js";
+    if (cliLang === "python") bin = "python3 ref/python/sg_mcmc.py";
+
+    let prefix = "";
+    const args = [bin];
+    const isGenShape = (preset === "stamp" || preset === "stamp3" || preset === "blob" ||
+                        preset === "fat" || preset === "thin" || preset === "plus27" || preset === "bridge");
+
+    if (preset === "rect" && !isCustomEdit) {
+      const [w, h] = clampRectInputs("w");
+      args.push("--rect", String(w), String(h));
+      args.push("--mode", mode);
+      if (mode === "path" && curS && curT) {
+        args.push("-s", curS[0] + "," + curS[1], "-t", curT[0] + "," + curT[1]);
+      }
+      $("cli-note").innerHTML = "Run from workspace root <code>/home/z/gemini/solid-grid-mcmc-20261201-0236</code> (rectangle needs no external JSON file).";
+    }
+    else if (preset === "hero197" && !isCustomEdit) {
+      args.push("--json", HERO_PATH);
+      args.push("--mode", mode);
+      if (mode === "path" && curS && curT) {
+        args.push("-s", curS[0] + "," + curS[1], "-t", curT[0] + "," + curT[1]);
+      }
+      $("cli-note").innerHTML = "Uses <code>hero.json</code> directly from <code>SolidGridGraphHamPath</code>.";
+    }
+    else if (isGenShape && !isCustomEdit) {
+      const gArgs = ["node ref/tools/gen_solid.js", "--shape", preset];
+      if (preset !== "plus27" && preset !== "bridge") {
+        gArgs.push("--target-n", String(clampTargetNInput()));
+      }
+      gArgs.push("--mode", mode);
+      if (mode === "path" && preset !== "plus27" && preset !== "bridge") {
+        gArgs.push("--endpoints", $("sel-end-mode").value);
+      }
+      if (preset !== "plus27" && preset !== "bridge") {
+        gArgs.push("--seed", String(parseInt($("inp-shape-seed").value, 10) || 1));
+      }
+      prefix = gArgs.join(" ") + " | ";
+      args.push("--json", "-");
+      $("cli-note").innerHTML = "Pipes <code>gen_solid.js</code> (exact same PRNG/generator as this UI) into <code>--json -</code> (or click <strong>Save Graph JSON</strong> for the exact current edited shape).";
+    }
+    else {
+      args.push("--json", "shape.json");
+      args.push("--mode", mode);
+      if (mode === "path" && curS && curT) {
+        args.push("-s", curS[0] + "," + curS[1], "-t", curT[0] + "," + curT[1]);
+      }
+      $("cli-note").innerHTML = "Click <strong>Save Graph JSON</strong> to download <code>shape.json</code> for this custom-edited graph.";
+    }
+
+    if (initMode !== "deterministic") args.push("--init", initMode);
+    if (allowNonH) args.push("--allow-non-hamiltonian");
+    args.push("--replicas", String(replicas));
+    args.push("--beta-max", betaMax.toFixed(2));
+    args.push("--strip-prob", stripProb.toFixed(2));
+    args.push("--max-strip", String(maxStrip));
+    args.push("--swap-every", String(swapEvery));
+    args.push("--samples", String(nSamples));
+    args.push("--burn-in", String(burnIn));
+    args.push("--stride", String(stride));
+    args.push("--seed", String(seed));
+
+    $("cli-cmd").value = prefix + args.join(" ");
+  }
+
+  function syncSolidBadge() {
+    const ok = SGMCMC.isSolid(curVerts);
+    const b = $("badge-solid");
+    b.className = "badge " + (ok ? "ok" : "err");
+    b.textContent = ok ? ("Solid (|V|=" + curVerts.length.toLocaleString() + ")") : "Has Hole!";
+    return ok;
+  }
+
+  function syncModeVisibility() {
+    const p = $("sel-preset").value;
+    $("rect-params").style.display = (p === "rect") ? "grid" : "none";
+    const isRand = (p === "stamp" || p === "stamp3" || p === "blob" || p === "fat" || p === "thin");
+    $("rand-params").style.display = isRand ? "grid" : "none";
+    const isPath = ($("sel-mode").value === "path");
+    $("lbl-end-mode").style.opacity = isPath ? "1" : "0.4";
+    $("sel-end-mode").disabled = !isPath;
+  }
+
+  function stopPlay() {
+    isPlaying = false;
+    if (playTimer !== null) {
+      clearTimeout(playTimer);
+      playTimer = null;
+    }
+    $("btn-play").textContent = "Play";
+    $("btn-play").className = "ok";
+    $("lbl-actual-rate").textContent = "";
+    if (sampler && inst) {
+      renderMetricsAndDiag(false);
+    }
+  }
+
+  function generateGraph(bumpSeed) {
+    stopPlay();
+    isCustomEdit = false;
+    userZoom = 1.0; // Always auto-fit on new graph
+    const preset = $("sel-preset").value;
+    curMode = $("sel-mode").value;
+    let sSeed = parseInt($("inp-shape-seed").value, 10) || 1;
+    if (bumpSeed) { sSeed++; $("inp-shape-seed").value = sSeed; }
+    const targetN = clampTargetNInput();
+    const endMode = $("sel-end-mode").value;
+
+    if (preset === "rect") {
+      const [w, h] = clampRectInputs("w");
+      curVerts = SGMCMC.makeRect(w, h);
+      const pair = SolidGen.pickEndpoints(curVerts, endMode, sSeed * 17 + 3, false);
+      if (pair) { curS = pair[0]; curT = pair[1]; }
+    }
+    else if (preset === "stamp") {
+      curVerts = SolidGen.genStamp(targetN, sSeed, 2, curMode === "cycle");
+      const pair = SolidGen.pickEndpoints(curVerts, endMode, sSeed * 31 + 7, false);
+      if (pair) { curS = pair[0]; curT = pair[1]; }
+    }
+    else if (preset === "stamp3") {
+      curVerts = SolidGen.genStamp(targetN, sSeed, 3, curMode === "cycle");
+      const pair = SolidGen.pickEndpoints(curVerts, endMode, sSeed * 31 + 11, false);
+      if (pair) { curS = pair[0]; curT = pair[1]; }
+    }
+    else if (preset === "blob" || preset === "fat" || preset === "thin") {
+      curVerts = SolidGen.genGrow(targetN, sSeed, preset, curMode === "cycle");
+      const pair = SolidGen.pickEndpoints(curVerts, endMode, sSeed * 29 + 5, false);
+      if (pair) { curS = pair[0]; curT = pair[1]; }
+    }
+    else if (preset === "plus27") {
+      curVerts = PLUS27_PRESET.V.map(p => [p[0], p[1]]);
+      curS = PLUS27_PRESET.s.slice();
+      curT = PLUS27_PRESET.t.slice();
+      $("sel-mode").value = "path";
+      curMode = "path";
+    }
+    else if (preset === "hero197") {
+      curVerts = HERO_PRESET.V.map(p => [p[0], p[1]]);
+      curS = HERO_PRESET.s.slice();
+      curT = HERO_PRESET.t.slice();
+      $("sel-mode").value = "path";
+      curMode = "path";
+    }
+    else if (preset === "bridge") {
+      curVerts = BRIDGE_PRESET.V.map(p => [p[0], p[1]]);
+      curS = BRIDGE_PRESET.s.slice();
+      curT = BRIDGE_PRESET.t.slice();
+    }
+
+    if ($("chk-auto-beta").checked) {
+      $("inp-beta").value = autoBetaForN(curVerts.length);
+    }
+    syncModeVisibility();
+    syncSolidBadge();
+    initSampler();
+  }
+
+  function initSampler() {
+    stopPlay();
+    curMode = $("sel-mode").value;
+    lastMove = null;
+    lastSwap = null;
+    coldHits = 0;
+    coldChecks = 0;
+    traceNc = [];
+    $("log-box").innerHTML = "";
+
+    if (curVerts.length > MAX_VERTS) {
+      inst = null;
+      sampler = null;
+      setBanner("err", "Vertex count " + curVerts.length + " exceeds browser cap (" + MAX_VERTS + ").");
+      updateCliCommand();
+      renderAll();
+      return;
+    }
+
+    if (!syncSolidBadge()) {
+      inst = null;
+      sampler = null;
+      setBanner("err", "Graph has a hole (not solid). Click 'Fill Holes' or edit cells to restore solidity.");
+      updateCliCommand();
+      renderAll();
+      return;
+    }
+
+    const vSet = new Set(curVerts.map(p => p[0] + "," + p[1]));
+    if (curMode === "path") {
+      if (!curS || !curT || !vSet.has(curS[0]+","+curS[1]) || !vSet.has(curT[0]+","+curT[1]) ||
+          (curS[0] === curT[0] && curS[1] === curT[1])) {
+        const pair = SolidGen.pickEndpoints(curVerts, $("sel-end-mode").value, 1, false);
+        if (pair) { curS = pair[0]; curT = pair[1]; }
+      }
+    }
+
+    if ($("chk-auto-beta").checked) {
+      $("inp-beta").value = autoBetaForN(curVerts.length);
+    }
+
+    const numReplicas = Math.max(1, Math.min(10, parseInt($("inp-replicas").value, 10) || 5));
+    const betaMax     = Math.max(0.0, parseFloat($("inp-beta").value) || 0.0);
+    const stripProb   = Math.max(0.0, Math.min(0.95, parseFloat($("inp-strip-p").value) || 0.0));
+    const maxStripLen = Math.max(1, Math.min(8, parseInt($("inp-strip-l").value, 10) || 4));
+    const swapEvery   = Math.max(0, parseInt($("inp-swap-s").value, 10) || 0);
+    const seed        = parseInt($("inp-seed").value, 10) || 0;
+    const initMode    = $("sel-init").value;
+    const allowNonHam = $("chk-allow-nonham").checked;
+
+    const t0 = performance.now();
+    try {
+      inst = new SGMCMC.SolidGridInstance(curVerts, {
+        mode: curMode,
+        s: (curMode === "path") ? curS : null,
+        t: (curMode === "path") ? curT : null,
+        checkSolid: true,
+      });
+      sampler = new SGMCMC.SolidGridMCMC(inst, {
+        numReplicas,
+        betaMax,
+        stripProb,
+        maxStripLen,
+        swapEvery,
+        seed,
+        initMode,
+        allowNonHamiltonian: allowNonHam,
+      });
+    }
+    catch (err) {
+      sampler = null;
+      setBanner("err", err.message + " (Enable 'Allow non-Hamiltonian fallback' to run on d-factors with ncomp ≥ 2.)");
+      addLog("log-rej", "INIT ERROR: " + err.message);
+      updateCliCommand();
+      renderAll();
+      return;
+    }
+    const dtMs = (performance.now() - t0).toFixed(1);
+    viewSlot = sampler.numReplicas - 1;
+    recordTrace();
+    updateCliCommand();
+
+    const st = sampler.stats();
+    if (st.initSource === "deterministic") {
+      setBanner("ok", "Deterministic solver (hpst) found initial Hamiltonian " + curMode + " (|V|=" + inst.n.toLocaleString() + ", ncomp = 1) in " + dtMs + " ms.");
+      addLog("log-acc", "INIT: hpst found ncomp=1 in " + dtMs + " ms (|V|=" + inst.n + ", M=" + st.numReplicas + ", β_max=" + betaMax.toFixed(2) + ")");
+    }
+    else if (st.initSource === "factor_fallback") {
+      setBanner("warn", "Deterministic solver proved NO Hamiltonian " + curMode + " exists. Fallback active: initialized via max-flow d-factor with ncomp = " + st.initialNcomp + ".");
+      addLog("log-swp", "INIT FALLBACK: no HC/HP exists; started from d-factor with ncomp=" + st.initialNcomp);
+    }
+    else {
+      setBanner("info", "Initialized via bipartite max-flow d-factor (|V|=" + inst.n.toLocaleString() + ", ncomp = " + st.initialNcomp + ") in " + dtMs + " ms.");
+      addLog("log-inv", "INIT: max-flow d-factor ncomp=" + st.initialNcomp + " (" + dtMs + " ms)");
+    }
+    $("move-callout").textContent = "Initialized via " + st.initSource + " (|V| = " + inst.n.toLocaleString() + ", initial ncomp = " + st.initialNcomp + ").";
+    renderAll();
+  }
+
+  function recordTrace() {
+    if (!sampler) return;
+    const cold = sampler.coldest();
+    coldChecks++;
+    if (cold.ncomp === 1) coldHits++;
+    traceNc.push(cold.ncomp);
+    if (traceNc.length > 220) traceNc.shift();
+  }
+
+  function instrumentedProposal(rIdx) {
+    const st     = sampler.replicas[rIdx];
+    const beta   = sampler.betas[rIdx];
+    const ncells = inst.numCells;
+    if (ncells === 0) return null;
+
+    if (sampler.stripProb > 0.0 && sampler.rng.random() < sampler.stripProb) {
+      sampler.stripProposals++;
+      const cIdx   = sampler.rng.randrange(ncells);
+      const dirIdx = sampler.rng.randrange(4);
+      const length = 2 + sampler.rng.randrange(sampler.maxStripLen - 1);
+      const strip  = st.checkStrip(cIdx, dirIdx, length);
+      const c0     = inst.cellCoords[cIdx];
+      if (!strip) {
+        const candCoords = [];
+        let cur = cIdx;
+        for (let k = 0; k < length && cur !== -1; k++) {
+          candCoords.push(inst.cellCoords[cur]);
+          cur = inst.cellNb[cur][dirIdx];
+        }
+        return {
+          slot: rIdx, kind: "strip", status: "invalid",
+          cells: candCoords, c0, dirIdx, length,
+          delta: 0, alpha: 0, beforeNc: st.ncomp, afterNc: st.ncomp
+        };
+      }
+      sampler.stripValid++;
+      const beforeNc = st.ncomp;
+      const delta    = st.applyStripAndDelta(strip);
+      const alpha    = (delta <= 0) ? 1.0 : Math.exp(-beta * delta);
+      const acc      = (delta <= 0) || (sampler.rng.random() < alpha);
+      if (acc) sampler.stripAccepts++;
+      else st.applyStripAndDelta(strip.slice().reverse());
+      return {
+        slot: rIdx, kind: "strip", status: acc ? "accepted" : "rejected",
+        cells: strip.map(ci => inst.cellCoords[ci]), c0, dirIdx, length,
+        delta, alpha, beforeNc, afterNc: st.ncomp
+      };
+    }
+    else {
+      sampler.cellProposals++;
+      const cIdx  = sampler.rng.randrange(ncells);
+      const coord = inst.cellCoords[cIdx];
+      if (!st.isAlt(cIdx)) {
+        return {
+          slot: rIdx, kind: "cell", status: "invalid",
+          cells: [coord], delta: 0, alpha: 0, beforeNc: st.ncomp, afterNc: st.ncomp
+        };
+      }
+      const beforeNc = st.ncomp;
+      const delta    = st.deltaNcompCellFlip(cIdx);
+      const alpha    = (delta <= 0) ? 1.0 : Math.exp(-beta * delta);
+      const acc      = (delta <= 0) || (sampler.rng.random() < alpha);
+      if (acc) {
+        st.applyCellFlip(cIdx, delta);
+        sampler.cellAccepts++;
+      }
+      return {
+        slot: rIdx, kind: "cell", status: acc ? "accepted" : "rejected",
+        cells: [coord], delta, alpha, beforeNc, afterNc: st.ncomp
+      };
+    }
+  }
+
+  function instrumentedSwap() {
+    if (sampler.numReplicas < 2) return null;
+    const i = sampler.rng.randrange(sampler.numReplicas - 1);
+    sampler.swapProposals++;
+    const bLo = sampler.betas[i], bHi = sampler.betas[i + 1];
+    const ncLo = sampler.replicas[i].ncomp, ncHi = sampler.replicas[i + 1].ncomp;
+    const logAcc = (bHi - bLo) * (ncHi - ncLo);
+    const alpha  = (logAcc >= 0.0) ? 1.0 : Math.exp(logAcc);
+    const acc    = (logAcc >= 0.0) || (sampler.rng.random() < alpha);
+    if (acc) {
+      const tmp = sampler.replicas[i];
+      sampler.replicas[i] = sampler.replicas[i + 1];
+      sampler.replicas[i + 1] = tmp;
+      sampler.swapAccepts++;
+    }
+    return { i, j: i + 1, bLo, bHi, ncLo, ncHi, alpha, acc };
+  }
+
+  function formatMoveText(ev) {
+    if (!ev) return "No move yet.";
+    if (ev.kind === "cell") {
+      const c = ev.cells[0];
+      if (ev.status === "invalid") {
+        return `Slot ${ev.slot} · Cell (${c[0]},${c[1]}) NOT alternating → self-loop (ncomp=${ev.afterNc})`;
+      }
+      return `Slot ${ev.slot} · Cell flip (${c[0]},${c[1]}) · Δncomp=${ev.delta >= 0 ? "+" : ""}${ev.delta} · α=${ev.alpha.toFixed(3)} → ${ev.status.toUpperCase()} (ncomp ${ev.beforeNc}→${ev.afterNc})`;
+    }
+    else {
+      const c0 = ev.c0;
+      const dname = DIR_NAMES[ev.dirIdx];
+      if (ev.status === "invalid") {
+        return `Slot ${ev.slot} · Strip ((${c0[0]},${c0[1]}), ${dname}, L=${ev.length}) invalid → self-loop`;
+      }
+      return `Slot ${ev.slot} · Strip ((${c0[0]},${c0[1]}), ${dname}, L=${ev.length}) · Δncomp=${ev.delta >= 0 ? "+" : ""}${ev.delta} · α=${ev.alpha.toFixed(3)} → ${ev.status.toUpperCase()} (ncomp ${ev.beforeNc}→${ev.afterNc})`;
+    }
+  }
+
+  function logMoveEvent(ev) {
+    if (!ev) return;
+    const cls = (ev.status === "accepted") ? "log-acc" : ((ev.status === "rejected") ? "log-rej" : "log-inv");
+    addLog(cls, formatMoveText(ev));
+  }
+
+  function stepOneProposal() {
+    if (!sampler) return;
+    lastSwap = null;
+    const ev = instrumentedProposal(viewSlot);
+    lastMove = ev;
+    $("move-callout").textContent = formatMoveText(ev);
+    logMoveEvent(ev);
+    if (viewSlot === sampler.numReplicas - 1) recordTrace();
+    renderAll();
+  }
+
+  function stepOneAccepted() {
+    if (!sampler) return;
+    lastSwap = null;
+    let ev = null;
+    for (let k = 0; k < 500; k++) {
+      ev = instrumentedProposal(viewSlot);
+      if (ev && ev.status === "accepted") break;
+    }
+    lastMove = ev;
+    $("move-callout").textContent = formatMoveText(ev);
+    logMoveEvent(ev);
+    if (viewSlot === sampler.numReplicas - 1) recordTrace();
+    renderAll();
+  }
+
+  function stepOneIteration(verboseLog) {
+    if (!sampler) return;
+    lastSwap = null;
+    let viewEv = null;
+    for (let r = 0; r < sampler.numReplicas; r++) {
+      const ev = instrumentedProposal(r);
+      if (r === viewSlot) viewEv = ev;
+    }
+    sampler.steps++;
+    let sw = null;
+    if (sampler.numReplicas >= 2 && sampler.swapEvery > 0 && (sampler.steps % sampler.swapEvery) === 0) {
+      sw = instrumentedSwap();
+      lastSwap = sw;
+    }
+    lastMove = viewEv;
+    recordTrace();
+    if (verboseLog) {
+      let txt = "[t=" + sampler.steps + "] " + formatMoveText(viewEv);
+      if (sw) {
+        const sTxt = `SWAP slots (${sw.i}↔${sw.j}): ncomp (${sw.ncLo},${sw.ncHi}), α=${sw.alpha.toFixed(3)} → ${sw.acc ? "ACCEPTED" : "REJECTED"}`;
+        txt += "  |  " + sTxt;
+        addLog("log-swp", "[t=" + sampler.steps + "] " + sTxt);
+      }
+      else {
+        logMoveEvent(viewEv);
+      }
+      $("move-callout").textContent = txt;
+    }
+  }
+
+  function runBatch(nIter, fastPlay) {
+    if (!sampler) return;
+    lastMove = null;
+    lastSwap = null;
+    const sampleTraceEvery = Math.max(1, Math.floor(nIter / 25));
+    for (let i = 0; i < nIter; i++) {
+      sampler.step();
+      if (((i + 1) % sampleTraceEvery) === 0 || i === nIter - 1) recordTrace();
+    }
+    $("move-callout").textContent = `Advanced +${nIter.toLocaleString()} iterations (total t=${sampler.steps.toLocaleString()}, cold ncomp=${sampler.coldest().ncomp}).`;
+    if (!fastPlay) {
+      addLog("log-inv", `Batch +${nIter.toLocaleString()} steps → t=${sampler.steps.toLocaleString()}, cold ncomp=${sampler.coldest().ncomp}`);
+      renderAll();
+    }
+    else {
+      renderCanvas();
+      renderLadder();
+      const nowT = performance.now();
+      if (nowT - lastMetricsT >= 400) {
+        lastMetricsT = nowT;
+        renderMetricsAndDiag(false);
+      }
+      else {
+        // Keep step counter & sparkline fresh every frame without O(n^2) dilation
+        $("d-steps").textContent = sampler.steps.toLocaleString();
+        renderSparkline();
+      }
+    }
+  }
+
+  function sampleNextConditioned() {
+    if (!sampler) return;
+    const stride = Math.max(1, parseInt($("inp-stride").value, 10) || 100);
+    const reqHam = !(sampler.allowNonHamiltonian && sampler.hasHamiltonian !== true);
+    let checks = 0;
+    let found = false;
+    while (checks < 200) {
+      sampler.run(stride);
+      checks++;
+      recordTrace();
+      if (!reqHam || sampler.coldest().ncomp === 1) { found = true; break; }
+    }
+    viewSlot = sampler.numReplicas - 1;
+    lastMove = null;
+    lastSwap = null;
+    if (found) {
+      const nc = sampler.coldest().ncomp;
+      $("move-callout").textContent = `Fixed-interval sample emitted after ${checks} checkpoint(s) (+${(checks*stride).toLocaleString()} steps): cold slot ncomp=${nc}.`;
+      addLog("log-acc", `SAMPLE emitted at t=${sampler.steps.toLocaleString()} (ncomp=${nc}, ${checks}×stride)`);
+    }
+    else {
+      $("move-callout").textContent = `No ncomp=1 hit in 200 checkpoints (current cold ncomp=${sampler.coldest().ncomp}).`;
+      addLog("log-rej", `No ncomp=1 hit in 200 checkpoints.`);
+    }
+    renderAll();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Auto-Zoom-Out Canvas Geometry, Rendering & SVG Export
+  // ---------------------------------------------------------------------------
+  function pathGradient(t) {
+    const stops = [
+      [0.00, [37, 99, 235]],
+      [0.35, [124, 58, 237]],
+      [0.70, [220, 38, 38]],
+      [1.00, [234, 88, 12]],
+    ];
+    for (let i = 0; i < stops.length - 1; i++) {
+      const [t0, c0] = stops[i], [t1, c1] = stops[i + 1];
+      if (t <= t1) {
+        const u = (t1 === t0) ? 0 : (t - t0) / (t1 - t0);
+        const r = Math.round(c0[0] + (c1[0] - c0[0]) * u);
+        const g = Math.round(c0[1] + (c1[1] - c0[1]) * u);
+        const b = Math.round(c0[2] + (c1[2] - c0[2]) * u);
+        return `rgb(${r},${g},${b})`;
+      }
+    }
+    return "rgb(234,88,12)";
+  }
+
+  function computeGeom() {
+    const W = canvas.width, H = canvas.height;
+    let minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity;
+    for (let i = 0; i < curVerts.length; i++) {
+      const x = curVerts[i][0], y = curVerts[i][1];
+      if (x < minx) minx = x; if (x > maxx) maxx = x;
+      if (y < miny) miny = y; if (y > maxy) maxy = y;
+    }
+    // Always fit the entire bounding box + endpoint marker margin inside view area!
+    const spanX  = Math.max(maxx - minx, 1);
+    const spanY  = Math.max(maxy - miny, 1);
+    const pad    = 28;
+    const fitPx  = Math.min((W - 2 * pad) / spanX, (H - 2 * pad) / spanY);
+    // Automatically zoom out whenever graph would spill over the view area.
+    let cellPx   = fitPx * userZoom;
+    if ((spanX * cellPx > W - 2 * pad) || (spanY * cellPx > H - 2 * pad)) {
+      cellPx   = fitPx;
+      userZoom = 1.0;
+    }
+    const ox = pad + ((W - 2 * pad) - spanX * cellPx) / 2;
+    const oy = pad + ((H - 2 * pad) - spanY * cellPx) / 2;
+    const pill = $("zoom-pill");
+    if (pill) {
+      pill.textContent = `box ${spanX + 1}×${spanY + 1} · ${cellPx.toFixed(1)} px/cell · ${Math.round(userZoom * 100)}%`;
+    }
+    return {
+      W, H, minx, maxx, miny, maxy, cellPx, ox, oy,
+      toXY: (x, y) => [ox + (x - minx) * cellPx, oy + (maxy - y) * cellPx],
+      fromXY: (px, py) => [Math.round(minx + (px - ox) / cellPx), Math.round(maxy - (py - oy) / cellPx)],
+    };
+  }
+
+  function renderCanvas() {
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, W, H);
+    if (!curVerts.length) return;
+
+    const g = computeGeom();
+    renderGeom = g;
+    const vSet = new Set(curVerts.map(p => p[0] + "," + p[1]));
+
+    // 1. Fill unit cells of V
+    ctx.fillStyle = "#f8fafc";
+    for (let i = 0; i < curVerts.length; i++) {
+      const x = curVerts[i][0], y = curVerts[i][1];
+      if (vSet.has((x+1)+","+y) && vSet.has(x+","+(y+1)) && vSet.has((x+1)+","+(y+1))) {
+        const [sx, sy] = g.toXY(x, y + 1);
+        ctx.fillRect(sx, sy, g.cellPx, g.cellPx);
+      }
+    }
+
+    const rep = (sampler && sampler.replicas[viewSlot]) ? sampler.replicas[viewSlot] : null;
+
+    // 2. Highlight alternating cells (when cellPx >= 4)
+    if (rep && $("chk-alt").checked && g.cellPx >= 4) {
+      ctx.fillStyle = "rgba(254, 240, 138, 0.55)";
+      for (let ci = 0; ci < inst.numCells; ci++) {
+        if (rep.isAlt(ci)) {
+          const [cx, cy] = inst.cellCoords[ci];
+          const [sx, sy] = g.toXY(cx, cy + 1);
+          const inset = (g.cellPx >= 10) ? 1 : 0;
+          ctx.fillRect(sx + inset, sy + inset, g.cellPx - 2 * inset, g.cellPx - 2 * inset);
+        }
+      }
+    }
+
+    // 3. Highlight last proposed cell(s) / strip on viewed slot
+    if (lastMove && lastMove.slot === viewSlot && lastMove.cells && lastMove.cells.length) {
+      let fill = "rgba(226, 232, 240, 0.65)", stroke = "#64748b", dash = [4, 3];
+      if (lastMove.status === "accepted") { fill = "rgba(187, 247, 208, 0.75)"; stroke = "#16a34a"; dash = []; }
+      else if (lastMove.status === "rejected") { fill = "rgba(254, 202, 202, 0.75)"; stroke = "#dc2626"; dash = [4, 2]; }
+      ctx.save();
+      ctx.setLineDash(dash);
+      ctx.lineWidth = Math.max(1.5, Math.min(2.4, g.cellPx * 0.12));
+      for (let i = 0; i < lastMove.cells.length; i++) {
+        const [cx, cy] = lastMove.cells[i];
+        const [sx, sy] = g.toXY(cx, cy + 1);
+        ctx.fillStyle = fill;
+        ctx.fillRect(sx, sy, g.cellPx, g.cellPx);
+        ctx.strokeStyle = stroke;
+        ctx.strokeRect(sx, sy, g.cellPx, g.cellPx);
+        if (lastMove.cells.length > 1 && g.cellPx >= 18) {
+          ctx.fillStyle = "#0f172a";
+          ctx.font = "700 " + Math.min(13, Math.max(9, Math.floor(g.cellPx * 0.3))) + "px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("c" + i, sx + g.cellPx / 2, sy + g.cellPx / 2);
+        }
+      }
+      ctx.restore();
+    }
+
+    // 4. Grid background lines (skip if extremely dense < 4.5px)
+    if (g.cellPx >= 4.5) {
+      ctx.strokeStyle = (g.cellPx >= 10) ? "#cbd5e1" : "#e2e8f0";
+      ctx.lineWidth = (g.cellPx >= 10) ? 1 : 0.6;
+      ctx.beginPath();
+      for (let i = 0; i < curVerts.length; i++) {
+        const x = curVerts[i][0], y = curVerts[i][1];
+        const [x1, y1] = g.toXY(x, y);
+        if (vSet.has((x + 1) + "," + y)) {
+          const [x2, y2] = g.toXY(x + 1, y);
+          ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+        }
+        if (vSet.has(x + "," + (y + 1))) {
+          const [x2, y2] = g.toXY(x, y + 1);
+          ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+        }
+      }
+      ctx.stroke();
+    }
+
+    if ($("chk-coords").checked && inst && g.cellPx >= 24) {
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "10px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (let i = 0; i < inst.cellCoords.length; i++) {
+        const [cx, cy] = inst.cellCoords[i];
+        const [sx, sy] = g.toXY(cx + 0.5, cy + 0.5);
+        ctx.fillText(cx + "," + cy, sx, sy);
+      }
+    }
+
+    // 5. Factor edges
+    if (rep) {
+      const comps = inst.extractComponents(rep.inF);
+      const sw = Math.max(1.1, Math.min(6.0, g.cellPx * 0.28));
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.lineWidth = sw;
+
+      if (comps.length === 1 && $("chk-grad").checked && inst.mode === "path") {
+        const ord = comps[0].order;
+        const nSeg = Math.max(ord.length - 1, 1);
+        // Chunk gradient into ~200 color buckets for fast rendering even at 10,000 verts
+        const buckets = Math.min(nSeg, 180);
+        for (let b = 0; b < buckets; b++) {
+          const i0 = Math.floor((b * nSeg) / buckets);
+          const i1 = Math.floor(((b + 1) * nSeg) / buckets);
+          ctx.strokeStyle = pathGradient((b + 0.5) / buckets);
+          ctx.beginPath();
+          for (let i = i0; i < i1; i++) {
+            const [x1, y1] = g.toXY(ord[i][0], ord[i][1]);
+            const [x2, y2] = g.toXY(ord[i + 1][0], ord[i + 1][1]);
+            if (i === i0) ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+          }
+          ctx.stroke();
+        }
+      }
+      else {
+        for (let ci = 0; ci < comps.length; ci++) {
+          const ord = comps[ci].order;
+          ctx.strokeStyle = PALETTE[ci % PALETTE.length];
+          ctx.beginPath();
+          for (let i = 0; i < ord.length; i++) {
+            const [x1, y1] = g.toXY(ord[i][0], ord[i][1]);
+            if (i === 0) ctx.moveTo(x1, y1);
+            else ctx.lineTo(x1, y1);
+          }
+          if (comps[ci].kind === "cycle" && ord.length > 1) ctx.closePath();
+          ctx.stroke();
+        }
+      }
+    }
+
+    // 6. Vertices (skip when cellPx < 9 unless checkerboard checked)
+    const chk = $("chk-checker").checked;
+    if (g.cellPx >= 9 || (chk && g.cellPx >= 4.5)) {
+      const vr = Math.max(1.5, Math.min(4.8, g.cellPx * 0.11));
+      for (let i = 0; i < curVerts.length; i++) {
+        const x = curVerts[i][0], y = curVerts[i][1];
+        const [px, py] = g.toXY(x, y);
+        ctx.beginPath();
+        ctx.arc(px, py, vr, 0, Math.PI * 2);
+        if (chk) {
+          ctx.fillStyle = (((x + y) & 1) === 0) ? "#0f172a" : "#ffffff";
+          ctx.fill();
+          ctx.strokeStyle = "#0f172a";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+        else {
+          ctx.fillStyle = "#334155";
+          ctx.fill();
+        }
+      }
+    }
+
+    // 7. Endpoints s and t
+    if (curMode === "path") {
+      const er = Math.max(5.0, Math.min(11, g.cellPx * 0.28));
+      const drawEnd = (pt, fill, lbl) => {
+        if (!pt || !vSet.has(pt[0] + "," + pt[1])) return;
+        const [px, py] = g.toXY(pt[0], pt[1]);
+        ctx.beginPath();
+        ctx.arc(px, py, er, 0, Math.PI * 2);
+        ctx.fillStyle = fill;
+        ctx.fill();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+        if (er >= 6.5) {
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "700 " + Math.max(9, Math.round(er * 1.15)) + "px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(lbl, px, py + 0.5);
+        }
+      };
+      drawEnd(curS, "#1d4ed8", "s");
+      drawEnd(curT, "#ea580c", "t");
+    }
+  }
+
+  function renderLadder() {
+    const box = $("ladder-list");
+    box.innerHTML = "";
+    if (!sampler) return;
+    $("badge-view").textContent = "Slot " + viewSlot + " (β=" + sampler.betas[viewSlot].toFixed(2) + ")";
+    for (let r = 0; r < sampler.numReplicas; r++) {
+      const nc = sampler.replicas[r].ncomp;
+      const div = document.createElement("div");
+      const isSwapped = lastSwap && (lastSwap.i === r || lastSwap.j === r) && lastSwap.acc;
+      div.className = "slot-row" + (r === viewSlot ? " selected" : "") + (isSwapped ? " swapped" : "");
+      const role = (r === 0 && sampler.numReplicas > 1) ? "hot" : ((r === sampler.numReplicas - 1) ? "cold" : "bridge");
+      const bCls = (nc === 1) ? "ok" : ((nc === 2) ? "warn" : "err");
+      div.innerHTML = `<span><strong>Slot ${r}</strong> <span style="color:#64748b">(${role}, β=${sampler.betas[r].toFixed(2)})</span></span>`
+                    + `<span class="badge ${bCls}">ncomp=${nc}</span>`;
+      div.onclick = () => { viewSlot = r; renderAll(); };
+      box.appendChild(div);
+    }
+  }
+
+  function renderMetricsAndDiag(forceExactDil) {
+    if (!sampler || !inst) {
+      ["m-dil-g","m-dil-l","m-dil-n","m-turns","m-runs","m-pct57"].forEach(id => $(id).textContent = "—");
+      $("btn-exact-dil").style.display = "none";
+      return;
+    }
+    const rep = sampler.replicas[viewSlot];
+    const bn = $("badge-ncomp");
+    bn.className = "badge " + (rep.ncomp === 1 ? "ok" : "warn");
+    bn.textContent = "ncomp = " + rep.ncomp;
+
+    if (rep.ncomp === 1) {
+      const ord = inst.extractVertexOrder(rep.inF);
+      const useBounded = (!forceExactDil) && (inst.n > 500);
+      const maxGap = useBounded ? 512 : 0;
+      const met = SGMCMC.analyzeCurve(ord, { isCycle: inst.mode === "cycle", computeDilation: true, maxGap });
+      $("lbl-dil-g").textContent = useBounded ? "L₂ Dilation (gap≤512 lower bd)" : "Worst L₂ Dilation (dil_global)";
+      $("btn-exact-dil").style.display = useBounded ? "inline-block" : "none";
+      $("m-dil-g").textContent = met.dil_global.toFixed(3);
+      $("m-dil-l").textContent = met.dil_local.toFixed(3);
+      $("m-dil-n").textContent = met.dil_norm.toFixed(3);
+      $("m-turns").textContent = (met.turn_density * 100).toFixed(1) + "% (" + met.turns + ")";
+      $("m-runs").textContent  = met.max_run + " / " + met.mean_run.toFixed(2);
+      $("m-pct57").textContent = met.pct_run5.toFixed(1) + "% / " + met.pct_run7.toFixed(1) + "%";
+    }
+    else {
+      $("btn-exact-dil").style.display = "none";
+      $("lbl-dil-g").textContent = "Worst L₂ Dilation (dil_global)";
+      ["m-dil-g","m-dil-l","m-dil-n","m-turns","m-runs","m-pct57"].forEach(id => $(id).textContent = "ncomp > 1");
+    }
+
+    const st = sampler.stats();
+    $("d-graph").textContent = inst.n.toLocaleString() + " / " + inst.numCells.toLocaleString();
+    $("d-init").textContent  = st.initSource + " (nc=" + st.initialNcomp + ")";
+    $("d-steps").textContent = st.steps.toLocaleString();
+    const cellPct = st.cellProposals ? ((100 * st.cellAccepts / st.cellProposals).toFixed(1) + "%") : "—";
+    $("d-cell").textContent  = st.cellAccepts + " / " + st.cellProposals + " (" + cellPct + ")";
+    const stPct = st.stripValid ? ((100 * st.stripAccepts / st.stripValid).toFixed(1) + "%") : "—";
+    $("d-strip").textContent = st.stripAccepts + " / " + st.stripValid + " (" + stPct + ")";
+    $("d-swap").textContent  = st.swapProposals ? ((st.swapRate * 100).toFixed(1) + "% (" + st.swapAccepts + "/" + st.swapProposals + ")") : "—";
+    $("d-hit").textContent   = coldChecks ? ((100 * coldHits / coldChecks).toFixed(1) + "%") : "—";
+
+    renderSparkline();
+  }
+
+  function renderSparkline() {
+    const sc = $("spark-canvas");
+    const sctx = sc.getContext("2d");
+    const W = sc.width, H = sc.height;
+    sctx.clearRect(0, 0, W, H);
+    sctx.fillStyle = "#ffffff";
+    sctx.fillRect(0, 0, W, H);
+    if (traceNc.length < 2) return;
+
+    const maxNc = Math.max(4, ...traceNc);
+    const padL = 24, padR = 8, padT = 10, padB = 14;
+    const pw = W - padL - padR, ph = H - padT - padB;
+    const y1 = padT + ph;
+
+    sctx.strokeStyle = "#86efac";
+    sctx.lineWidth = 1;
+    sctx.beginPath(); sctx.moveTo(padL, y1); sctx.lineTo(padL + pw, y1); sctx.stroke();
+
+    sctx.fillStyle = "#64748b";
+    sctx.font = "9px ui-monospace, monospace";
+    sctx.fillText("1", 6, y1 + 3);
+    sctx.fillText(String(maxNc), 6, padT + 4);
+    sctx.fillText("cold ncomp(t)", padL + 4, 10);
+
+    sctx.strokeStyle = "#2563eb";
+    sctx.lineWidth = 1.6;
+    sctx.beginPath();
+    for (let i = 0; i < traceNc.length; i++) {
+      const x = padL + (i / (traceNc.length - 1)) * pw;
+      const y = padT + ph - ((traceNc[i] - 1) / (maxNc - 1)) * ph;
+      if (i === 0) sctx.moveTo(x, y); else sctx.lineTo(x, y);
+    }
+    sctx.stroke();
+  }
+
+  function renderAll(forceExactDil) {
+    renderCanvas();
+    renderLadder();
+    renderMetricsAndDiag(!!forceExactDil);
+  }
+
+  function exportGraphJSON() {
+    const payload = {
+      V: curVerts,
+      mode: curMode,
+      s: (curMode === "path") ? curS : null,
+      t: (curMode === "path") ? curT : null,
+    };
+    const blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "shape.json";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function exportSVG() {
+    if (!inst || !sampler) return;
+    const rep = sampler.replicas[viewSlot];
+    const g = computeGeom();
+    const W = g.W, H = g.H;
+    const vSet = new Set(curVerts.map(p => p[0] + "," + p[1]));
+    const out = [
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`,
+      `<rect width="${W}" height="${H}" fill="#ffffff"/>`
+    ];
+    if (g.cellPx >= 4.5) {
+      for (const [x, y] of curVerts) {
+        const [x1, y1] = g.toXY(x, y);
+        if (vSet.has((x+1)+","+y)) {
+          const [x2, y2] = g.toXY(x+1, y);
+          out.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#e2e8f0" stroke-width="0.8"/>`);
+        }
+        if (vSet.has(x+","+(y+1))) {
+          const [x2, y2] = g.toXY(x, y+1);
+          out.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#e2e8f0" stroke-width="0.8"/>`);
+        }
+      }
+    }
+    const comps = inst.extractComponents(rep.inF);
+    const sw = Math.max(1.1, Math.min(6.0, g.cellPx * 0.28)).toFixed(2);
+    if (comps.length === 1 && $("chk-grad").checked && inst.mode === "path") {
+      const ord = comps[0].order;
+      const nSeg = Math.max(ord.length - 1, 1);
+      for (let i = 0; i < ord.length - 1; i++) {
+        const [x1, y1] = g.toXY(ord[i][0], ord[i][1]);
+        const [x2, y2] = g.toXY(ord[i+1][0], ord[i+1][1]);
+        out.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${pathGradient(i/nSeg)}" stroke-width="${sw}" stroke-linecap="round"/>`);
+      }
+    }
+    else {
+      for (let ci = 0; ci < comps.length; ci++) {
+        const pts = comps[ci].order.map(([x, y]) => {
+          const [px, py] = g.toXY(x, y);
+          return px.toFixed(1) + "," + py.toFixed(1);
+        }).join(" ");
+        const tag = (comps[ci].kind === "cycle") ? "polygon" : "polyline";
+        out.push(`<${tag} points="${pts}" fill="none" stroke="${PALETTE[ci % PALETTE.length]}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`);
+      }
+    }
+    if (curMode === "path") {
+      const er = Math.max(5.0, Math.min(11, g.cellPx * 0.28)).toFixed(1);
+      const [sx, sy] = g.toXY(curS[0], curS[1]);
+      const [tx, ty] = g.toXY(curT[0], curT[1]);
+      out.push(`<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${er}" fill="#1d4ed8" stroke="#ffffff" stroke-width="1.8"/>`);
+      out.push(`<circle cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="${er}" fill="#ea580c" stroke="#ffffff" stroke-width="1.8"/>`);
+    }
+    out.push("</svg>");
+    const blob = new Blob([out.join("\n")], { type: "image/svg+xml" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `solid_grid_mcmc_${curMode}_n${inst.n}_t${sampler.steps}.svg`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Event Wiring
+  // ---------------------------------------------------------------------------
+  $("inp-w").addEventListener("input", () => { clampRectInputs("w"); updateCliCommand(); });
+  $("inp-h").addEventListener("input", () => { clampRectInputs("h"); updateCliCommand(); });
+  $("inp-target-n").addEventListener("input", () => { clampTargetNInput(); updateCliCommand(); });
+
+  [
+    "sel-init", "chk-allow-nonham", "inp-replicas", "inp-beta",
+    "inp-strip-p", "inp-strip-l", "inp-swap-s", "inp-seed",
+    "inp-stride", "inp-cli-samples", "inp-cli-burn"
+  ].forEach(id => {
+    $(id).addEventListener("input", updateCliCommand);
+    $(id).addEventListener("change", updateCliCommand);
+  });
+
+  document.querySelectorAll(".cli-lang-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".cli-lang-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      cliLang = btn.dataset.lang;
+      updateCliCommand();
+    });
+  });
+
+  $("btn-copy-cli").addEventListener("click", () => {
+    const ta = $("cli-cmd");
+    ta.select();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(ta.value).catch(() => document.execCommand("copy"));
+    }
+    else {
+      document.execCommand("copy");
+    }
+    const old = $("btn-copy-cli").textContent;
+    $("btn-copy-cli").textContent = "Copied!";
+    setTimeout(() => { $("btn-copy-cli").textContent = old; }, 1100);
+  });
+  $("btn-save-json").addEventListener("click", exportGraphJSON);
+
+  $("sel-preset").addEventListener("change", () => { syncModeVisibility(); generateGraph(false); });
+  $("sel-mode").addEventListener("change", () => { syncModeVisibility(); initSampler(); });
+  $("btn-gen").addEventListener("click", () => generateGraph(true));
+  $("btn-rand-st").addEventListener("click", () => {
+    if (curMode !== "path") return;
+    const s = (Date.now() & 0xffffff) ^ (Math.random() * 1e6 | 0);
+    const pair = SolidGen.pickEndpoints(curVerts, $("sel-end-mode").value, s, false);
+    if (pair) { curS = pair[0]; curT = pair[1]; initSampler(); }
+  });
+  $("btn-fill-holes").addEventListener("click", () => {
+    const filled = SolidGen.fillHoles(curVerts);
+    if (filled.length > MAX_VERTS) {
+      setBanner("err", "Filling holes would exceed the " + MAX_VERTS + "-vertex browser cap (" + filled.length + ").");
+      return;
+    }
+    curVerts = filled;
+    isCustomEdit = true;
+    syncSolidBadge();
+    initSampler();
+  });
+  $("btn-init").addEventListener("click", initSampler);
+  $("btn-rand-seed").addEventListener("click", () => {
+    $("inp-seed").value = Math.floor(Math.random() * 999999);
+    initSampler();
+  });
+  $("chk-auto-beta").addEventListener("change", () => {
+    if ($("chk-auto-beta").checked) {
+      $("inp-beta").value = autoBetaForN(curVerts.length);
+      updateCliCommand();
+    }
+  });
+  ["chk-alt", "chk-grad", "chk-checker", "chk-coords"].forEach(id => {
+    $(id).addEventListener("change", renderCanvas);
+  });
+  document.querySelectorAll(".tool-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tool-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      curTool = btn.dataset.tool;
+    });
+  });
+
+  $("btn-zoom-out").addEventListener("click", () => {
+    userZoom = Math.max(0.25, userZoom * 0.8);
+    renderCanvas();
+  });
+  $("btn-zoom-fit").addEventListener("click", () => {
+    userZoom = 1.0;
+    renderCanvas();
+  });
+  $("btn-zoom-in").addEventListener("click", () => {
+    // Note: computeGeom will clamp back to fit if zooming in would spill outside the view area.
+    userZoom = Math.min(1.0, userZoom / 0.8);
+    renderCanvas();
+  });
+  $("btn-exact-dil").addEventListener("click", () => renderMetricsAndDiag(true));
+
+  canvas.addEventListener("click", (ev) => {
+    if (!renderGeom) return;
+    const rect = canvas.getBoundingClientRect();
+    const px = (ev.clientX - rect.left) * (canvas.width / rect.width);
+    const py = (ev.clientY - rect.top) * (canvas.height / rect.height);
+    const [gx, gy] = renderGeom.fromXY(px, py);
+    const vSet = new Set(curVerts.map(p => p[0] + "," + p[1]));
+    const k = gx + "," + gy;
+
+    if (curTool === "s" && curMode === "path") {
+      if (vSet.has(k) && (gx !== curT[0] || gy !== curT[1])) {
+        curS = [gx, gy];
+        initSampler();
+      }
+    }
+    else if (curTool === "t" && curMode === "path") {
+      if (vSet.has(k) && (gx !== curS[0] || gy !== curS[1])) {
+        curT = [gx, gy];
+        initSampler();
+      }
+    }
+    else if (curTool === "toggle") {
+      if (vSet.has(k)) {
+        if (curVerts.length <= 4) return;
+        curVerts = curVerts.filter(p => !(p[0] === gx && p[1] === gy));
+      }
+      else {
+        if (curVerts.length >= MAX_VERTS) {
+          setBanner("warn", "Reached vertex cap (" + MAX_VERTS.toLocaleString() + "). Cannot add more vertices.");
+          return;
+        }
+        curVerts.push([gx, gy]);
+      }
+      isCustomEdit = true;
+      syncSolidBadge();
+      initSampler();
+    }
+  });
+
+  $("btn-step-prop").addEventListener("click", () => { stopPlay(); stepOneProposal(); });
+  $("btn-step-acc").addEventListener("click", () => { stopPlay(); stepOneAccepted(); });
+  $("btn-step-iter").addEventListener("click", () => { stopPlay(); stepOneIteration(true); renderAll(); });
+  $("btn-run-100").addEventListener("click", () => { stopPlay(); runBatch(100); });
+  $("btn-run-1000").addEventListener("click", () => { stopPlay(); runBatch(1000); });
+  $("btn-sample-next").addEventListener("click", () => { stopPlay(); sampleNextConditioned(); });
+  $("btn-svg").addEventListener("click", exportSVG);
+  $("btn-clear-log").addEventListener("click", () => { $("log-box").innerHTML = ""; });
+
+  function getSpeedMode() {
+    const idx = Math.max(0, Math.min(SPEED_MODES.length - 1, parseInt($("rng-speed").value, 10) || 0));
+    return SPEED_MODES[idx];
+  }
+
+  function updateSpeedLabel() {
+    const sp = getSpeedMode();
+    $("lbl-speed").textContent = sp.label;
+    return sp;
+  }
+
+  function stepUntilVisibleChange() {
+    // Advance full iterations (up to 80) until the viewed slot accepts a move or swaps.
+    //
+    for (let k = 0; k < 80; k++) {
+      stepOneIteration(false);
+      const hitMove = lastMove && lastMove.status === "accepted";
+      const hitSwap = lastSwap && lastSwap.acc && (lastSwap.i === viewSlot || lastSwap.j === viewSlot);
+      if (hitMove || hitSwap) {
+        let txt = "[t=" + sampler.steps + "] " + formatMoveText(lastMove);
+        if (hitSwap) {
+          const sw = lastSwap;
+          const sTxt = `SWAP slots (${sw.i}↔${sw.j}): ncomp (${sw.ncLo},${sw.ncHi}), α=${sw.alpha.toFixed(3)} → ACCEPTED`;
+          txt = "[t=" + sampler.steps + "] " + sTxt;
+          addLog("log-swp", txt);
+        }
+        else {
+          logMoveEvent(lastMove);
+        }
+        $("move-callout").textContent = txt;
+        renderAll();
+        return;
+      }
+    }
+    $("move-callout").textContent = "[t=" + sampler.steps + "] " + formatMoveText(lastMove);
+    renderAll();
+  }
+
+  function playTick() {
+    if (!isPlaying || !sampler) { stopPlay(); return; }
+    const sp = getSpeedMode();
+    if (sp.mode === "accept") {
+      stepUntilVisibleChange();
+    }
+    else if (sp.mode === "iter") {
+      stepOneIteration(true);
+      renderAll();
+    }
+    else {
+      runBatch(sp.batch, true);
+    }
+
+    const nowT = performance.now();
+    if (nowT - rateWinTime >= 500) {
+      const dtSec = (nowT - rateWinTime) / 1000.0;
+      const ips   = (sampler.steps - rateWinSteps) / Math.max(dtSec, 0.001);
+      $("lbl-actual-rate").textContent = (ips >= 10) ? (Math.round(ips).toLocaleString() + " iter/s") : (ips.toFixed(1) + " iter/s");
+      rateWinTime  = nowT;
+      rateWinSteps = sampler.steps;
+    }
+
+    // Self-schedule next tick AFTER work finishes so UI events never starve.
+    if (isPlaying) {
+      playTimer = setTimeout(playTick, getSpeedMode().ms);
+    }
+  }
+
+  function startPlay() {
+    if (!sampler) return;
+    isPlaying    = true;
+    lastMetricsT = performance.now();
+    rateWinTime  = performance.now();
+    rateWinSteps = sampler.steps;
+    updateSpeedLabel();
+    $("btn-play").textContent = "Pause";
+    $("btn-play").className = "warn";
+    if (playTimer !== null) clearTimeout(playTimer);
+    playTimer = setTimeout(playTick, 0);
+  }
+
+  $("btn-play").addEventListener("click", () => {
+    if (isPlaying) stopPlay();
+    else startPlay();
+  });
+
+  function onSpeedChange() {
+    const sp = updateSpeedLabel();
+    if (isPlaying) {
+      // Reschedule pending sleep cleanly without stopping/restarting Play state.
+      if (playTimer !== null) {
+        clearTimeout(playTimer);
+        playTimer = setTimeout(playTick, Math.min(sp.ms, 40));
+      }
+    }
+  }
+  $("rng-speed").addEventListener("input", onSpeedChange);
+  $("rng-speed").addEventListener("change", onSpeedChange);
+
+  // Initial startup
+  updateSpeedLabel();
+  syncModeVisibility();
+  generateGraph(false);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+# Local toolchains, caches, and build outputs
+.elan/
+__pycache__/
+*.py[cod]
+*.olean
+*.ilean
+.lake/
+*.o
+*.a
+ref/c/sg_mcmc
