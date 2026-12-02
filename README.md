@@ -74,9 +74,9 @@ Pass `-h` / `--help` or `-V` / `--version` to any CLI (`./ref/c/sg_mcmc`, `node 
 ### 3. Open the Interactive Browser Demo & Technical Guides
 
 Open directly in any modern browser (no local server or internet connection required):
-- **Interactive Demo:** `demo/index.html`
-- **Algorithm & Formalization Guide:** `solid_grid_mcmc_guide.html`
-- **Mixing-Time Primer & Reading Roadmap:** `mixing_landscape_primer.html`
+- **Interactive Demo:** [`demo/index.html`](demo/index.html)
+- **Algorithm & Formalization Guide:** [`solid_grid_mcmc_guide.html`](solid_grid_mcmc_guide.html)
+- **Mixing-Time Primer & Reading Roadmap:** [`mixing_landscape_primer.html`](mixing_landscape_primer.html)
 
 ### 4. Detailed CLI, API, & Format Documentation
 
